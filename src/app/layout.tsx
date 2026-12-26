@@ -6,6 +6,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { ToastViewport } from "@/components/ui/toast";
 import { AuthProvider } from "@/context/AuthContext";
+import { FloatingAiChatbot } from "@/components/ai/FloatingAiChatbot";
 
 const jakarta = localFont({
   src: [
@@ -70,6 +71,11 @@ export const metadata: Metadata = {
   title: "RuralRoots — Authentic Agri-Tourism & Farm Stays",
   description:
     "Escape the city and experience authentic village life. Discover organic farm stays, hands-on agricultural workshops, and sustainable rural retreats.",
+  icons: {
+    icon: "/images/icon.png",
+    shortcut: "/images/icon.png",
+    apple: "/images/icon.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -89,6 +95,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Footer />
           </Suspense>
           <ToastViewport />
+          <FloatingAiChatbot />
         </AuthProvider>
       </body>
     </html>

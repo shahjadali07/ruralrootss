@@ -96,6 +96,41 @@ const artisanUploader = multer({
   },
 });
 
+const providerUploader = multer({
+  storage: memoryStorage,
+  fileFilter(req, file, cb) {
+    if (
+      file.fieldname === "supportingDocuments" ||
+      file.fieldname === "document"
+    ) {
+      return docFilter(req, file, cb);
+    }
+    return fileFilter(req, file, cb);
+  },
+  limits: {
+    fileSize: MAX_FILE_SIZE_BYTES,
+    files: 6,
+  },
+});
+
+const serviceUploader = multer({
+  storage: memoryStorage,
+  fileFilter(req, file, cb) {
+    if (
+      file.fieldname === "drivingLicenceDoc" ||
+      file.fieldname === "vehicleRcDoc" ||
+      file.fieldname === "vehicleInsuranceDoc"
+    ) {
+      return docFilter(req, file, cb);
+    }
+    return fileFilter(req, file, cb);
+  },
+  limits: {
+    fileSize: MAX_FILE_SIZE_BYTES,
+    files: 10,
+  },
+});
+
 function handleMulterUpload(middleware) {
   return (req, res, next) => {
     middleware(req, res, (err) => {
@@ -124,6 +159,23 @@ module.exports = {
   uploadCropImages: handleMulterUpload(uploader.array("images", 6)),
   uploadProductImages: handleMulterUpload(uploader.array("images", 6)),
   uploadStayImages: handleMulterUpload(uploader.array("images", 6)),
+  uploadServiceImages: handleMulterUpload(
+    serviceUploader.fields([
+      { name: "images", maxCount: 6 },
+      { name: "driverProfileImage", maxCount: 1 },
+      { name: "drivingLicenceDoc", maxCount: 1 },
+      { name: "vehicleRcDoc", maxCount: 1 },
+      { name: "vehicleInsuranceDoc", maxCount: 1 },
+    ])
+  ),
+  uploadProviderProfileMedia: handleMulterUpload(
+    providerUploader.fields([
+      { name: "profileImage", maxCount: 1 },
+      { name: "businessLogo", maxCount: 1 },
+      { name: "supportingDocuments", maxCount: 4 },
+      { name: "document", maxCount: 1 },
+    ])
+  ),
   uploadArtisanBusinessMedia: handleMulterUpload(
     artisanUploader.fields([
       { name: "businessLogo", maxCount: 1 },

@@ -1,19 +1,76 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowRight, Leaf } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowRight, Leaf, MapPin, Sparkles, Sprout } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+const POLAROID_SLIDES = [
+  {
+    src: "/images/farm-coorg.jpg",
+    alt: "Misty coffee plantation stay in Coorg",
+    caption: "a weekend in Coorg",
+    href: "/farms"
+  },
+  {
+    src: "/images/farm-banaras-guava.jpg",
+    alt: "Guava orchard harvest in Banaras",
+    caption: "morning harvest in Banaras",
+    href: "/explore-farms"
+  },
+  {
+    src: "/images/farm-himachal.jpg",
+    alt: "Mountain orchard homestay in Himachal",
+    caption: "apple orchards of Himachal",
+    href: "/destinations"
+  }
+];
+
 export function AgriStorefrontSection() {
+  const [slideIdx, setSlideIdx] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % POLAROID_SLIDES.length);
+    }, 3800);
+    return () => clearInterval(timer);
+  }, []);
+
+  const activeSlide = POLAROID_SLIDES[slideIdx];
+
   return (
     <section className="pb-20 sm:pb-24 px-4 sm:px-6 lg:px-8 mx-auto w-full max-w-7xl">
-      <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#E9F3EA] via-[#F2F7F0] to-[#E3EFE2] border border-[#1B4332]/10 px-6 py-12 sm:px-12 sm:py-16 lg:px-16 lg:py-20 shadow-[0_20px_50px_-24px_rgba(27,67,50,0.18)]">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+      <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#E9F3EA] via-[#F4F8F1] to-[#DFEEE0] border border-[#1B4332]/12 px-6 py-12 sm:px-12 sm:py-16 lg:px-16 lg:py-20 shadow-[0_24px_60px_-24px_rgba(27,67,50,0.22)]">
+        {/* Subtle Ambient Animated Glows */}
+        <motion.div
+          animate={{ scale: [1, 1.12, 1], opacity: [0.35, 0.55, 0.35] }}
+          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#52B788]/20 blur-3xl"
+        />
+        <motion.div
+          animate={{ scale: [1, 1.1, 1], opacity: [0.25, 0.45, 0.25] }}
+          transition={{ duration: 10, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-[#EAB308]/15 blur-3xl"
+        />
+
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
           {/* Left Copy & CTAs */}
-          <div className="lg:col-span-5 space-y-6">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.55, ease: "easeOut" }}
+            className="lg:col-span-5 space-y-6"
+          >
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/80 backdrop-blur-xs border border-[#1B4332]/10 px-3.5 py-1.5 text-xs font-semibold text-[#1B4332] shadow-2xs">
+              <Sprout className="h-3.5 w-3.5 text-[#237A37]" />
+              RuralRoots Host &amp; Artisan Network
+            </span>
+
             <h2 className="font-serif text-4xl sm:text-5xl font-bold tracking-[-0.02em] text-[#111827] leading-[1.12]">
               Have a Farm?
               <br />
@@ -26,32 +83,48 @@ export function AgriStorefrontSection() {
                   aria-hidden="true"
                   className="absolute -bottom-2 left-0 w-full h-3.5 text-[#EAB308]"
                 >
-                  <path
+                  <motion.path
                     d="M3 12.5C58 4.5 148 3.5 217 9.5"
                     stroke="currentColor"
                     strokeWidth="4.5"
                     strokeLinecap="round"
+                    initial={{ pathLength: 0 }}
+                    whileInView={{ pathLength: 1 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.85, delay: 0.25, ease: "easeOut" }}
                   />
                 </svg>
               </span>
             </h2>
 
             <p className="text-base text-[#1F2937]/80 leading-relaxed max-w-md">
-              Welcome mindful travelers to your orchard, homestead, or craft
-              workshop. Earn dignified seasonal income while sharing your
-              agricultural heritage — or book a 1:1 farmstay and learn directly
-              from local growers.
+              Welcome mindful travelers to your orchard, homestay, or artisan
+              craft workshop. Earn dignified seasonal income while sharing
+              authentic rural heritage, local produce, and hands-on village
+              experiences.
             </p>
+
+            <div className="flex flex-wrap gap-2 text-xs font-medium text-[#1B4332]">
+              <span className="rounded-full bg-white/70 px-3 py-1 border border-[#1B4332]/10">
+                Farm Stays
+              </span>
+              <span className="rounded-full bg-white/70 px-3 py-1 border border-[#1B4332]/10">
+                Artisan &amp; Crafts
+              </span>
+              <span className="rounded-full bg-white/70 px-3 py-1 border border-[#1B4332]/10">
+                Guided Farm Tours
+              </span>
+            </div>
 
             <div className="pt-2 flex flex-wrap items-center gap-3.5">
               <Button
                 asChild
                 size="lg"
-                className="bg-[#237A37] hover:bg-[#1B4332] text-white rounded-xl px-6 shadow-md"
+                className="bg-[#237A37] hover:bg-[#1B4332] text-white rounded-xl px-6 shadow-md group"
               >
                 <Link href="/farms">
                   <span>Explore RuralRoots</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Link>
               </Button>
 
@@ -59,19 +132,25 @@ export function AgriStorefrontSection() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="bg-white hover:bg-[#F8F5EC] text-[#111827] border-[#1B4332]/12 rounded-xl px-6 shadow-xs"
+                className="bg-white hover:bg-[#F8F5EC] text-[#111827] border-[#1B4332]/15 rounded-xl px-6 shadow-xs"
               >
                 <Link href="/host">Become a Host</Link>
               </Button>
             </div>
-          </div>
+          </motion.div>
 
-          {/* Right Tactile Collage */}
-          <div className="lg:col-span-7 relative min-h-[420px] sm:min-h-[460px] flex items-center justify-center">
-            <div className="relative w-full max-w-[560px] h-[430px] sm:h-[460px]">
-              {/* Top annotation: learn it on the farm */}
-              <div className="hidden sm:flex items-center gap-1.5 absolute top-0 left-20 text-xs italic text-[#1B4332]/80 font-medium z-20">
-                <span>learn it on the farm</span>
+          {/* Right Tactile Animated Collage */}
+          <div className="lg:col-span-7 relative min-h-[430px] sm:min-h-[470px] flex items-center justify-center">
+            <div className="relative w-full max-w-[560px] h-[440px] sm:h-[470px]">
+              {/* Top annotation */}
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: 0.35 }}
+                className="hidden sm:flex items-center gap-1.5 absolute top-0 left-20 text-xs italic text-[#1B4332]/80 font-medium z-20"
+              >
+                <span>live it on the farm</span>
                 <svg
                   width="36"
                   height="20"
@@ -88,65 +167,113 @@ export function AgriStorefrontSection() {
                     strokeLinejoin="round"
                   />
                 </svg>
-              </div>
+              </motion.div>
 
-              {/* 1. Polaroid Photo Card */}
+              {/* 1. Animated Polaroid Photo Card with Cycling RuralRoots Scenes */}
               <motion.div
-                whileHover={{ rotate: 0, scale: 1.03, zIndex: 30 }}
-                transition={{ type: "spring", stiffness: 260, damping: 20 }}
-                className="absolute top-6 left-2 sm:left-6 w-52 sm:w-64 -rotate-3 bg-white p-3 pb-4 rounded-sm shadow-[0_18px_35px_-12px_rgba(0,0,0,0.2)] border border-black/5 z-10"
+                initial={{ opacity: 0, y: 24, rotate: -6 }}
+                whileInView={{ opacity: 1, y: 0, rotate: -3 }}
+                viewport={{ once: true, amount: 0.2 }}
+                animate={{ y: [0, -6, 0] }}
+                transition={{
+                  y: { duration: 5.5, repeat: Infinity, ease: "easeInOut" },
+                  opacity: { duration: 0.5 },
+                }}
+                whileHover={{ rotate: 0, scale: 1.04, y: -4, zIndex: 30 }}
+                className="absolute top-6 left-2 sm:left-6 w-52 sm:w-64 bg-white p-3 pb-4 rounded-sm shadow-[0_20px_40px_-12px_rgba(0,0,0,0.22)] border border-black/5 z-10 cursor-pointer"
               >
                 {/* Tape strips */}
-                <div className="absolute -top-2.5 left-4 w-12 h-4 bg-white/75 backdrop-blur-xs -rotate-12 shadow-2xs border border-black/5" />
-                <div className="absolute -top-2.5 right-4 w-12 h-4 bg-white/75 backdrop-blur-xs rotate-12 shadow-2xs border border-black/5" />
+                <div className="absolute -top-2.5 left-4 w-12 h-4 bg-white/80 backdrop-blur-xs -rotate-12 shadow-2xs border border-black/5 z-10" />
+                <div className="absolute -top-2.5 right-4 w-12 h-4 bg-white/80 backdrop-blur-xs rotate-12 shadow-2xs border border-black/5 z-10" />
 
-                <Link href="/farms/farm-3" className="block">
+                <Link href={activeSlide.href} className="block">
                   <div className="relative aspect-square w-full overflow-hidden bg-[#D8F3DC]">
-                    <Image
-                      src="/images/farm-kerala.jpg"
-                      alt="A weekend on the farm"
-                      fill
-                      sizes="260px"
-                      className="object-cover"
-                    />
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={activeSlide.src}
+                        initial={{ opacity: 0, scale: 1.06 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.55 }}
+                        className="absolute inset-0"
+                      >
+                        <Image
+                          src={activeSlide.src}
+                          alt={activeSlide.alt}
+                          fill
+                          sizes="260px"
+                          className="object-cover"
+                        />
+                      </motion.div>
+                    </AnimatePresence>
                   </div>
-                  <p className="mt-3 text-center text-xs sm:text-sm italic text-[#1F2937]/80 font-serif">
-                    a weekend on the farm
-                  </p>
+                  <div className="mt-3 flex items-center justify-between px-1">
+                    <p className="text-xs sm:text-sm italic text-[#1F2937]/85 font-serif truncate">
+                      {activeSlide.caption}
+                    </p>
+                    <span className="flex gap-1">
+                      {POLAROID_SLIDES.map((s, i) => (
+                        <span
+                          key={s.src}
+                          className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                            i === slideIdx ? "bg-[#237A37]" : "bg-[#1B4332]/20"
+                          }`}
+                        />
+                      ))}
+                    </span>
+                  </div>
                 </Link>
               </motion.div>
 
-              {/* 2. Event Ticket Card */}
+              {/* 2. Event / Craft Workshop Ticket Card */}
               <motion.div
-                whileHover={{ rotate: 0, scale: 1.03, zIndex: 30 }}
-                transition={{ type: "spring", stiffness: 260, damping: 20 }}
-                className="absolute top-3 right-0 sm:right-2 w-60 sm:w-68 rotate-2 z-20"
+                initial={{ opacity: 0, x: 24, rotate: 4 }}
+                whileInView={{ opacity: 1, x: 0, rotate: 2 }}
+                viewport={{ once: true, amount: 0.2 }}
+                animate={{ y: [0, 5, 0] }}
+                transition={{
+                  y: { duration: 6.2, repeat: Infinity, ease: "easeInOut", delay: 0.4 },
+                  opacity: { duration: 0.5, delay: 0.1 }
+                }}
+                whileHover={{ rotate: 0, scale: 1.04, y: -3, zIndex: 30 }}
+                className="absolute top-3 right-0 sm:right-2 w-64 sm:w-72 z-20"
               >
                 <Link
                   href="/experiences"
-                  className="flex overflow-hidden rounded-xl bg-[#FAF6EE] shadow-[0_16px_34px_-12px_rgba(27,67,50,0.24)] border border-[#1B4332]/10"
+                  className="flex overflow-hidden rounded-xl bg-[#FAF6EE] shadow-[0_18px_36px_-12px_rgba(27,67,50,0.25)] border border-[#1B4332]/12"
                 >
-                  <div className="w-4 bg-[#237A37] shrink-0" />
+                  <div className="w-3.5 bg-[#237A37] shrink-0" />
                   <div className="p-3.5 sm:p-4 flex-1 space-y-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A47148]">
-                      Event · On The Farm
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A47148]">
+                        Workshop · On The Farm
+                      </p>
+                      <div className="relative h-7 w-7 rounded-md overflow-hidden border border-[#1B4332]/10 shrink-0">
+                        <Image
+                          src="/images/exp-pottery.jpg"
+                          alt="Pottery & craft workshop"
+                          fill
+                          sizes="28px"
+                          className="object-cover"
+                        />
+                      </div>
+                    </div>
                     <div>
                       <p className="font-sans text-base font-bold text-[#111827] leading-tight">
-                        Organic Coffee Workshop
+                        Pottery &amp; Organic Harvest
                       </p>
-                      <p className="text-[11px] text-[#1F2937]/65 mt-0.5">
-                        with Raghavendra Gowda · Coorg
+                      <p className="text-[11px] text-[#1F2937]/65 mt-0.5 flex items-center gap-1">
+                        <MapPin className="h-3 w-3 text-[#237A37]" />
+                        Varanasi &amp; Coorg Hosts
                       </p>
                     </div>
                     <div className="pt-1 flex items-center justify-between gap-2">
                       <span className="text-xs sm:text-sm font-bold text-[#111827]">
-                        ₹1,450{" "}
+                        ₹1,200{" "}
                         <span className="font-normal text-[#1F2937]/60">
                           / seat
                         </span>
                       </span>
-                      {/* Decorative Barcode */}
                       <div
                         className="flex items-center gap-[1.5px] h-4 opacity-75"
                         aria-hidden="true"
@@ -166,22 +293,29 @@ export function AgriStorefrontSection() {
                 </Link>
               </motion.div>
 
-              {/* 3. 1:1 Expert Advice Card */}
+              {/* 3. Artisan & Rural Guide Card */}
               <motion.div
-                whileHover={{ scale: 1.03, zIndex: 30 }}
-                transition={{ type: "spring", stiffness: 260, damping: 20 }}
-                className="absolute top-44 sm:top-44 right-1 sm:right-4 w-60 sm:w-68 z-20"
+                initial={{ opacity: 0, x: 20 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                animate={{ y: [0, -5, 0] }}
+                transition={{
+                  y: { duration: 5.8, repeat: Infinity, ease: "easeInOut", delay: 0.8 },
+                  opacity: { duration: 0.5, delay: 0.2 }
+                }}
+                whileHover={{ scale: 1.04, y: -3, zIndex: 30 }}
+                className="absolute top-44 sm:top-44 right-1 sm:right-4 w-64 sm:w-72 z-20"
               >
                 <Link
-                  href="/experiences"
-                  className="block rounded-2xl bg-white p-4 shadow-[0_18px_40px_-14px_rgba(27,67,50,0.22)] border border-[#1B4332]/10 space-y-3"
+                  href="/handloom-artisans"
+                  className="block rounded-2xl bg-white p-4 shadow-[0_20px_42px_-14px_rgba(27,67,50,0.24)] border border-[#1B4332]/12 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="relative h-10 w-10 rounded-full overflow-hidden bg-[#D8F3DC] shrink-0">
+                      <div className="relative h-10 w-10 rounded-full overflow-hidden bg-[#D8F3DC] shrink-0 border border-[#1B4332]/10">
                         <Image
-                          src="/images/exp-organic-farming.jpg"
-                          alt="Arjun Rao"
+                          src="/images/farm-bhadohi-kaleen.jpg"
+                          alt="Meera Devi Artisan"
                           fill
                           sizes="40px"
                           className="object-cover"
@@ -189,29 +323,35 @@ export function AgriStorefrontSection() {
                       </div>
                       <div>
                         <p className="text-sm font-bold text-[#111827]">
-                          Arjun Rao
+                          Bhadohi Handloom Studio
                         </p>
                         <p className="text-[11px] text-[#1F2937]/65">
-                          Agroforestry · 10 yrs
+                          Artisan &amp; Village Craft
                         </p>
                       </div>
                     </div>
-                    <Leaf className="h-4 w-4 text-[#237A37] shrink-0" />
+                    <Sparkles className="h-4 w-4 text-[#237A37] shrink-0" />
                   </div>
 
                   <div className="pt-2 border-t border-[#1B4332]/8 flex items-center justify-between text-xs">
                     <span className="text-[#1F2937]/70">
-                      1:1 video call · 90 min
+                      Guided craft trail · 2 hrs
                     </span>
                     <span className="font-bold text-[#111827] text-sm">
-                      ₹2,000
+                      ₹850
                     </span>
                   </div>
                 </Link>
               </motion.div>
 
-              {/* Bottom right annotation: ask someone who's done it */}
-              <div className="hidden sm:flex items-center gap-1.5 absolute bottom-12 right-4 text-xs italic text-[#1B4332]/80 font-medium z-20">
+              {/* Bottom right annotation */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                whileInView={{ opacity: 1 }}
+                viewport={{ once: true }}
+                transition={{ delay: 0.45 }}
+                className="hidden sm:flex items-center gap-1.5 absolute bottom-12 right-2 text-xs italic text-[#1B4332]/80 font-medium z-20"
+              >
                 <svg
                   width="28"
                   height="22"
@@ -228,61 +368,46 @@ export function AgriStorefrontSection() {
                     strokeLinejoin="round"
                   />
                 </svg>
-                <span>ask someone who&apos;s done it</span>
-              </div>
+                <span>learn from local artisans</span>
+              </motion.div>
 
               {/* 4. Farm Stay Hang-Tag */}
               <motion.div
-                whileHover={{ rotate: 0, scale: 1.03, zIndex: 30 }}
-                transition={{ type: "spring", stiffness: 260, damping: 20 }}
-                className="absolute bottom-2 left-16 sm:left-32 w-56 sm:w-64 rotate-3 z-20"
+                initial={{ opacity: 0, y: 20, rotate: 5 }}
+                whileInView={{ opacity: 1, y: 0, rotate: 3 }}
+                viewport={{ once: true, amount: 0.2 }}
+                animate={{ y: [0, 5, 0] }}
+                transition={{
+                  y: { duration: 6.5, repeat: Infinity, ease: "easeInOut", delay: 0.6 },
+                  opacity: { duration: 0.5, delay: 0.25 }
+                }}
+                whileHover={{ rotate: 0, scale: 1.04, y: -3, zIndex: 30 }}
+                className="absolute bottom-2 left-14 sm:left-28 w-60 sm:w-68 z-20"
               >
                 <Link
-                  href="/farms/farm-1"
-                  className="relative flex items-center gap-3 rounded-xl bg-[#EAD6B3] p-4 pl-6 shadow-[0_16px_32px_-12px_rgba(27,67,50,0.25)] border border-[#A47148]/20"
+                  href="/farms"
+                  className="relative flex items-center gap-3 rounded-xl bg-[#EAD6B3] p-4 pl-6 shadow-[0_18px_34px_-12px_rgba(27,67,50,0.26)] border border-[#A47148]/25"
                 >
-                  {/* Tag hole */}
-                  <span className="absolute left-2.5 top-5 h-2.5 w-2.5 rounded-full bg-[#F2F7F0] border border-[#A47148]/30" />
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A47148]">
-                      Farm Stay
+                  <span className="absolute left-2.5 top-5 h-2.5 w-2.5 rounded-full bg-[#F2F7F0] border border-[#A47148]/35" />
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A47148] flex items-center gap-1">
+                      <Leaf className="h-3 w-3" /> Farm Stay
                     </p>
-                    <p className="font-sans text-base font-bold text-[#111827] leading-tight">
-                      Misty Cardamom Farm
+                    <p className="font-sans text-base font-bold text-[#111827] leading-tight truncate">
+                      Misty Ridge Coffee Estate
                     </p>
                     <p className="text-[11px] text-[#1F2937]/70">
-                      Madikeri, Coorg, Karnataka
+                      Madikeri, Coorg · Karnataka
                     </p>
-                    <p className="pt-1 text-sm font-bold text-[#111827]">
-                      ₹3,800{" "}
-                      <span className="font-normal text-xs text-[#1F2937]/70">
+                    <p className="text-sm font-bold text-[#111827] pt-0.5">
+                      ₹4,200{" "}
+                      <span className="font-normal text-xs text-[#1F2937]/65">
                         / night
                       </span>
                     </p>
                   </div>
                 </Link>
               </motion.div>
-
-              {/* Bottom left annotation: stay the night */}
-              <div className="hidden sm:flex items-center gap-1.5 absolute bottom-10 left-0 text-xs italic text-[#1B4332]/80 font-medium z-20">
-                <span>stay the night</span>
-                <svg
-                  width="32"
-                  height="18"
-                  viewBox="0 0 32 18"
-                  fill="none"
-                  aria-hidden="true"
-                  className="text-[#1B4332]/70"
-                >
-                  <path
-                    d="M2 5C12 4 21 7 29 13M29 13L23 13M29 13L28 7"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
             </div>
           </div>
         </div>

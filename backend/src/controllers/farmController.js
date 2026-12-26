@@ -7,6 +7,10 @@ const { FavouriteFarm } = require("../models/FavouriteFarm");
 const { FarmReview } = require("../models/FarmReview");
 const { FarmInquiry } = require("../models/FarmInquiry");
 const { SearchEvent } = require("../models/SearchEvent");
+const {
+  resolveExperienceSlug,
+  getExperienceBySlug,
+} = require("../config/experiencesCatalog");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
 const {
@@ -63,7 +67,14 @@ async function queryPublicFarms(rawQuery) {
   const farmSize = String(rawQuery.farmSize ?? "all").toLowerCase().trim();
   const availableOnly = String(rawQuery.availableOnly ?? "false") === "true";
   const verifiedOnly = String(rawQuery.verifiedOnly ?? "true") !== "false";
-  const sort = String(rawQuery.sort ?? "recent").trim();
+  const rawExperience = String(rawQuery.experience ?? "").trim();
+  const rawSort = String(rawQuery.sort ?? "recent").trim();
+  const sort =
+    rawSort === "price-low"
+      ? "price_asc"
+      : rawSort === "price-high"
+        ? "price_desc"
+        : rawSort;
 
   const minPrice = parseOptionalNumber(rawQuery.minPrice, "minPrice");
   const maxPrice = parseOptionalNumber(rawQuery.maxPrice, "maxPrice");
@@ -94,6 +105,16 @@ async function queryPublicFarms(rawQuery) {
   const farmQuery = {
     verificationStatus: "Approved",
   };
+
+  let experienceMeta = null;
+  if (rawExperience) {
+    const resolvedExperience = resolveExperienceSlug(rawExperience);
+    if (!resolvedExperience) {
+      throw new ApiError(400, "Invalid experience identifier.");
+    }
+    farmQuery.experiences = resolvedExperience;
+    experienceMeta = getExperienceBySlug(resolvedExperience);
+  }
 
   if (state && state !== "all") {
     farmQuery["location.state"] = new RegExp(`^${escapeRegex(state)}$`, "i");
@@ -242,6 +263,7 @@ async function queryPublicFarms(rawQuery) {
 
   return {
     farms: items,
+    experience: experienceMeta,
     pagination: {
       total,
       page: safePage,

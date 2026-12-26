@@ -22,7 +22,6 @@ import {
   FarmBudgetComparisonResult,
   GeneratedItinerary,
 } from "@/lib/api/aiPlannerApi";
-import { AiChatWidget } from "@/components/ai/AiChatWidget";
 import { BudgetBreakdownPanel } from "@/components/ai/BudgetBreakdownPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -510,8 +509,6 @@ export default function TripPlannerPage() {
               </Button>
             </div>
             </form>
-
-            <AiChatWidget />
           </div>
 
           {/* Right: Generated Itinerary & Smart Budget Breakdown */}

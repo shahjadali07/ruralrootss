@@ -5,6 +5,7 @@ RuralRoots is a full-stack agri-tourism and rural commerce platform built with N
 ## What's included
 
 - **Accounts & Role Access**: Separate portals for Tourists, Farmers/Artisans, Service Providers, and Admins using JWT HTTP-only cookies (`ruralroots_token`), `bcryptjs` password hashing, and email OTP verification before dashboard access.
+- **Service Provider Management**: Dedicated onboarding (`/service-provider/register`), 8 dynamic service categories, provider dashboard (`/dashboard/service-provider`), availability calendar, booking approvals, simulated earnings, reviews, complaints, admin verification (`/admin/service-providers`, `/admin/services`), and tourist booking (`/services`).
 - **Unified Business Registration**: Category-specific onboarding for Agricultural, Dairy, Poultry, Fishery, Sericulture, and Artisan & Handicraft businesses, routed through a common admin approval flow before appearing in the public marketplace.
 - **Farm Stays & Availability**: Farmers can list stays, manage rooms/pricing, and set date and time-slot capacity.
 - **Bookings, Cancellations & Demo Payments**: Full booking lifecycle (`PENDING_PAYMENT` → `CONFIRMED` → `COMPLETED` / `CANCELLED`) with configurable refund rules and an internal Demo Mode payment simulator (UPI, Card, Net Banking) with downloadable receipts.

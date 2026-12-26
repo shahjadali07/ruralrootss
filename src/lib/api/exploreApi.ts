@@ -47,6 +47,7 @@ export interface ExploreFarmItem extends Omit<FarmRecord, "farmerId"> {
   description?: string;
   farmingType?: FarmingType;
   farmingPractices?: FarmingPracticesInfo;
+  experiences?: string[];
   farmerName: string;
   availableProduce: CropListingRecord[];
   availableNowCount: number;
@@ -81,6 +82,7 @@ export interface ExploreCategoryCount {
 
 export interface ExploreQueryParams {
   search?: string;
+  experience?: string;
   state?: string;
   district?: string;
   village?: string;
@@ -111,6 +113,7 @@ async function fetchJson<T>(url: string): Promise<T> {
 export function buildExploreQueryString(params: ExploreQueryParams): string {
   const qs = new URLSearchParams();
   if (params.search?.trim()) qs.set("search", params.search.trim());
+  if (params.experience?.trim()) qs.set("experience", params.experience.trim());
   if (params.state && params.state !== "all") qs.set("state", params.state);
   if (params.district && params.district !== "all")
     qs.set("district", params.district);
@@ -138,6 +141,7 @@ export const exploreApi = {
     return fetchJson<{
       success: boolean;
       farms: ExploreFarmItem[];
+      experience?: { slug: string; title: string; category: string } | null;
       pagination: ExplorePagination;
     }>(`/api/farms${qs ? `?${qs}` : ""}`);
   },

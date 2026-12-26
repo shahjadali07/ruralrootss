@@ -26,23 +26,25 @@ import { getDashboardPathForRole } from "@/lib/api/authApi";
 import { useToast } from "@/components/ui/toast";
 
 const PRIMARY_LINKS = [
-  { label: "Explore", href: "/explore" },
   { label: "Farm Stays", href: "/farms" },
   { label: "Farm Market", href: "/explore-farms" },
   { label: "Artisan & Crafts", href: "/handloom-artisans" },
   { label: "Experiences", href: "/experiences" },
-  { label: "Trip Planner", href: "/trip-planner" },
   { label: "Destinations", href: "/destinations" },
+  { label: "Rural Services", href: "/services" },
 ];
 
 const MORE_LINKS = [
+
+  { label: "About RuralRoots", href: "/about" },
+  { label: "Explore", href: "/explore" },
+  { label: "Popular Farm Stays", href: "/popular-farm-stays" },
   { label: "Produce Marketplace", href: "/products" },
   { label: "AI Recommendations", href: "/recommendations" },
-  { label: "Popular Farm Stays", href: "/popular-farm-stays" },
-  { label: "About RuralRoots", href: "/about" },
+  { label: "Trip Planner", href: "/trip-planner" },
 ];
 
-const emptySubscribe = () => () => {};
+const emptySubscribe = () => () => { };
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
 
@@ -111,11 +113,11 @@ export function Navbar() {
 
   const initials = user?.name
     ? user.name
-        .split(" ")
-        .map((p) => p[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase()
+      .split(" ")
+      .map((p) => p[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase()
     : "RR";
 
   return (
@@ -353,7 +355,7 @@ export function Navbar() {
                 className={cn(
                   "rounded-full px-5 h-9 text-[13px] font-semibold shadow-xs",
                   transparentHero &&
-                    "bg-[#52B788] hover:bg-[#419d72] text-white"
+                  "bg-[#52B788] hover:bg-[#419d72] text-white"
                 )}
               >
                 <Link href="/register">Get Started</Link>

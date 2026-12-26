@@ -163,7 +163,10 @@ export function ExperienceCard({ experience }: ExperienceCardProps) {
                   Close
                 </Button>
                 <Button asChild size="default">
-                  <Link href="/farms" onClick={() => setOpen(false)}>
+                  <Link
+                    href={`/farms?experience=${encodeURIComponent(experience.slug)}`}
+                    onClick={() => setOpen(false)}
+                  >
                     Pair With a Farm Stay
                   </Link>
                 </Button>

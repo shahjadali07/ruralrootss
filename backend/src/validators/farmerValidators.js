@@ -118,6 +118,10 @@ const createFarmSchema = z.object({
     .preprocess(parseStringArray, z.array(z.string()).min(1, "Add at least one water source")),
   cultivatedCrops: z
     .preprocess(parseStringArray, z.array(z.string()).min(1, "Add at least one cultivated crop")),
+  experiences: z
+    .preprocess(parseStringArray, z.array(z.string()))
+    .optional()
+    .default([]),
   description: z.string().trim().max(1500).optional().default(""),
   organicPractices: z.string().trim().max(500).optional().default(""),
   fertilizerUsage: z.string().trim().max(500).optional().default(""),

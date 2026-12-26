@@ -81,10 +81,6 @@ export function FarmCard({ farm }: FarmCardProps) {
           </h3>
         </Link>
 
-        <p className="mt-2 text-sm text-[#1F2937]/75 leading-relaxed line-clamp-2 flex-1">
-          {farm.shortDescription}
-        </p>
-
         {/* Available Experiences */}
         <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
           {visibleActivities.map((activity) => (
@@ -104,7 +100,7 @@ export function FarmCard({ farm }: FarmCardProps) {
         </div>
 
         {/* Footer */}
-        <div className="mt-4 pt-4 border-t border-[#1B4332]/8 flex items-center justify-between gap-3">
+        <div className="mt-auto pt-4 border-t border-[#1B4332]/8 flex items-center justify-between gap-3">
           <div>
             <span className="text-lg font-bold text-[#1B4332]">
               {formatCurrency(farm.pricePerNight)}

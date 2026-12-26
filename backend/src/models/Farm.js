@@ -144,6 +144,11 @@ const farmSchema = new mongoose.Schema(
         message: "At least one cultivated crop is required",
       },
     },
+    experiences: {
+      type: [String],
+      default: [],
+      index: true,
+    },
     farmImages: {
       type: [String],
       default: [],

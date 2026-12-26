@@ -8,6 +8,8 @@ import {
   CreditCard,
   BarChart3,
   ClipboardList,
+  Briefcase,
+  PackageCheck,
 } from "lucide-react";
 import { SidebarNavItem } from "@/components/dashboard/DashboardSidebar";
 
@@ -27,6 +29,16 @@ export const ADMIN_NAV_ITEMS: SidebarNavItem[] = [
     label: "Farmer KYC",
     href: "/admin/farmers",
     icon: Sprout,
+  },
+  {
+    label: "Provider Management",
+    href: "/admin/service-providers",
+    icon: Briefcase,
+  },
+  {
+    label: "Service Approvals",
+    href: "/admin/services",
+    icon: PackageCheck,
   },
   {
     label: "All Tourists",

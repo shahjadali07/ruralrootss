@@ -82,9 +82,6 @@ export default function HostFarmsPage() {
                   <h3 className="font-serif text-xl font-semibold text-[#1B4332]">
                     {farm.title}
                   </h3>
-                  <p className="text-sm text-[#1F2937]/75 line-clamp-2">
-                    {farm.shortDescription}
-                  </p>
 
                   <div className="flex items-center gap-4 pt-1 text-xs text-[#1F2937]/70">
                     <span className="inline-flex items-center gap-1">

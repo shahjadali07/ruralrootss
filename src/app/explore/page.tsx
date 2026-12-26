@@ -347,10 +347,6 @@ export default function ExploreRuralExperiencesPage() {
                       </span>
                     </p>
 
-                    <p className="text-sm text-[#1F2937]/75 line-clamp-2">
-                      {item.shortDescription}
-                    </p>
-
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {item.experiences.slice(0, 3).map((exp) => (
                         <Badge key={exp} variant="cream">

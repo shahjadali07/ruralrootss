@@ -195,7 +195,7 @@ function AdminTouristsContent() {
                         className="h-7 text-[11px]"
                       >
                         <Eye className="h-3 w-3 mr-1" />
-                        History
+                        View Full Details
                       </Button>
                       <Button
                         type="button"
@@ -236,36 +236,73 @@ function AdminTouristsContent() {
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>
-              {detailModal?.tourist.name} — Booking History
+              {detailModal?.tourist.name} — Full Tourist Details
             </DialogTitle>
           </DialogHeader>
           {detailModal && (
-            <div className="space-y-3 mt-2 max-h-96 overflow-y-auto text-xs">
-              {detailModal.bookings.length === 0 ? (
-                <p className="text-[#6B7280]">No bookings recorded yet.</p>
-              ) : (
-                detailModal.bookings.map((b) => (
-                  <div
-                    key={b._id}
-                    className="rounded-xl bg-[#FAF8F2] border border-[#E6DFD1] p-3 flex justify-between"
-                  >
-                    <div>
-                      <p className="font-semibold text-[#1B4332]">
-                        {b.bookingCode} • {b.farm?.farmName || "Farm"}
-                      </p>
-                      <p className="text-[#6B7280]">
-                        {b.bookingDate} • {b.timeSlot} • {b.visitors} guest(s)
-                      </p>
+            <div className="space-y-4 mt-2 max-h-[70vh] overflow-y-auto text-xs">
+              <div className="rounded-xl bg-[#FAF8F2] border border-[#E6DFD1] p-4 grid sm:grid-cols-2 gap-2.5">
+                <div>
+                  <span className="text-[#6B7280]">Full Name: </span>
+                  <strong className="text-[#1B4332]">{detailModal.tourist.name}</strong>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Email: </span>
+                  <strong className="text-[#1B4332]">{detailModal.tourist.email}</strong>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Phone: </span>
+                  <strong className="text-[#1B4332]">{detailModal.tourist.phone}</strong>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Account Status: </span>
+                  <Badge variant="outline">{detailModal.tourist.accountStatus}</Badge>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Email Verified: </span>
+                  <strong>{detailModal.tourist.isVerified ? "Yes" : "No"}</strong>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Registered On: </span>
+                  <strong>
+                    {new Date(detailModal.tourist.createdAt).toLocaleDateString()}
+                  </strong>
+                </div>
+                <div className="sm:col-span-2 font-mono text-[11px] text-[#6B7280]">
+                  User ID: {detailModal.tourist._id}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="font-semibold text-[#1B4332]">
+                  Booking History ({detailModal.bookings.length})
+                </p>
+                {detailModal.bookings.length === 0 ? (
+                  <p className="text-[#6B7280]">No bookings recorded yet.</p>
+                ) : (
+                  detailModal.bookings.map((b) => (
+                    <div
+                      key={b._id}
+                      className="rounded-xl bg-[#FAF8F2] border border-[#E6DFD1] p-3 flex justify-between"
+                    >
+                      <div>
+                        <p className="font-semibold text-[#1B4332]">
+                          {b.bookingCode} • {b.farm?.farmName || "Farm"}
+                        </p>
+                        <p className="text-[#6B7280]">
+                          {b.bookingDate} • {b.timeSlot} • {b.visitors} guest(s)
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <Badge variant="earth">{b.status}</Badge>
+                        <p className="font-bold text-[#1B4332] mt-1">
+                          ₹{b.totalAmount}
+                        </p>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <Badge variant="earth">{b.status}</Badge>
-                      <p className="font-bold text-[#1B4332] mt-1">
-                        ₹{b.totalAmount}
-                      </p>
-                    </div>
-                  </div>
-                ))
-              )}
+                  ))
+                )}
+              </div>
             </div>
           )}
         </DialogContent>

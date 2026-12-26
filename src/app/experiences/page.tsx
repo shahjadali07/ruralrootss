@@ -53,7 +53,7 @@ export default function ExperiencesPage() {
             alt="Traditional rural clay hearth village cooking experience"
             fill
             priority
-            sizes="100vw"
+            sizes="(max-width: 1024px) 100vw, 42vw"
             className="object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-[#1B4332] via-[#1B4332]/25 to-transparent" />

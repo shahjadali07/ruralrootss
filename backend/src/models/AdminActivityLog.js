@@ -18,6 +18,16 @@ const ADMIN_ACTION_TYPES = [
   "APPLICATION_APPROVED",
   "APPLICATION_REJECTED",
   "APPLICATION_CHANGES_REQUESTED",
+  "PROVIDER_VERIFIED",
+  "PROVIDER_REJECTED",
+  "PROVIDER_INFO_REQUESTED",
+  "PROVIDER_SUSPENDED",
+  "PROVIDER_REACTIVATED",
+  "SERVICE_APPROVED",
+  "SERVICE_REJECTED",
+  "SERVICE_MODIFICATIONS_REQUESTED",
+  "SERVICE_SUSPENDED",
+  "COMPLAINT_UPDATED",
 ];
 
 const adminActivityLogSchema = new mongoose.Schema(
@@ -36,7 +46,16 @@ const adminActivityLogSchema = new mongoose.Schema(
     },
     targetModel: {
       type: String,
-      enum: ["FarmerProfile", "Farm", "User", "CropListing", "ArtisanBusiness"],
+      enum: [
+        "FarmerProfile",
+        "Farm",
+        "User",
+        "CropListing",
+        "ArtisanBusiness",
+        "ServiceProvider",
+        "Service",
+        "ServiceComplaint",
+      ],
       required: true,
     },
     targetId: {

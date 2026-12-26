@@ -37,15 +37,13 @@ export function AnimatedLogo({
         >
           <Image
             src="/images/logo.png"
-            alt="RuralRoots — Discover, Experience, Support"
-            width={isFooter ? 320 : 280}
-            height={isFooter ? 162 : 142}
+            alt="RuralRoots - Discover, Experience, Support"
+            width={isFooter ? 360 : 280}
+            height={isFooter ? 182 : 142}
             priority={!isFooter}
             className={cn(
-              "w-auto object-contain transition-all duration-300",
-              isFooter
-                ? "h-20 sm:h-24 drop-shadow-[0_3px_12px_rgba(255,255,255,0.65)] group-hover:drop-shadow-[0_4px_18px_rgba(82,183,136,0.75)]"
-                : "h-16 sm:h-20",
+              "w-auto object-contain transition-transform duration-300",
+              isFooter ? "h-24 sm:h-28" : "h-16 sm:h-20",
               !isFooter &&
                 transparentHero &&
                 "drop-shadow-[0_2px_10px_rgba(255,255,255,0.8)] group-hover:drop-shadow-[0_4px_14px_rgba(255,255,255,0.95)]"

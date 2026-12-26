@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Search,
   SlidersHorizontal,
@@ -11,8 +12,11 @@ import {
   MapPin,
   Check,
   RotateCcw,
+  Sparkles,
+  AlertCircle,
 } from "lucide-react";
-import { FARM_STAYS } from "@/data/mockData";
+import { FARM_STAYS, RURAL_EXPERIENCES } from "@/data/mockData";
+import { FarmStay } from "@/types";
 import { FarmCard } from "@/components/farms/FarmCard";
 import { ExploreFarmCard } from "@/components/explore/ExploreFarmCard";
 import { exploreApi, ExploreFarmItem } from "@/lib/api/exploreApi";
@@ -70,13 +74,40 @@ const RATING_OPTIONS = [
   { label: "4.9+ Stars", value: 4.9 },
 ];
 
+const EXPERIENCE_ALIAS_MAP: Record<string, string> = {
+  "pottery-workshop": "pottery-workshops",
+  "traditional-cooking": "village-cooking",
+  "village-walk": "nature-walks",
+  "harvesting-experience": "organic-farming",
+  "handicraft-making": "pottery-workshops",
+};
+
 export function FarmsExplorer() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialLocation = searchParams.get("location") ?? "";
   const initialSaved = searchParams.get("saved") === "true";
+  const initialGuests = Number(searchParams.get("guests") || 0);
+  const initialCheckIn = searchParams.get("checkIn") ?? "";
+  const initialCheckOut = searchParams.get("checkOut") ?? "";
+  const isNearby = searchParams.get("nearby") === "true";
+  const experienceParam = (searchParams.get("experience") ?? "").trim().toLowerCase();
+
+  const resolvedExperienceSlug = experienceParam
+    ? EXPERIENCE_ALIAS_MAP[experienceParam] || experienceParam
+    : "";
+
+  const selectedExperience = useMemo(
+    () =>
+      resolvedExperienceSlug
+        ? RURAL_EXPERIENCES.find((e) => e.slug === resolvedExperienceSlug) || null
+        : null,
+    [resolvedExperienceSlug]
+  );
 
   const [query, setQuery] = useState(initialLocation);
   const [selectedLocation, setSelectedLocation] = useState("All");
+  const [minGuests, setMinGuests] = useState(initialGuests);
   const [maxPrice, setMaxPrice] = useState(5000);
   const [minRating, setMinRating] = useState(0);
   const [selectedFarmTypes, setSelectedFarmTypes] = useState<string[]>([]);
@@ -86,24 +117,140 @@ export function FarmsExplorer() {
   const [onlySaved, setOnlySaved] = useState(initialSaved);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [approvedDbFarms, setApprovedDbFarms] = useState<ExploreFarmItem[]>([]);
+  const [dbFarmsLoading, setDbFarmsLoading] = useState(false);
+  const [dbFarmsError, setDbFarmsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setQuery(searchParams.get("location") ?? "");
+    setSelectedLocation("All");
+    setMinGuests(Number(searchParams.get("guests") || 0));
+    setOnlySaved(searchParams.get("saved") === "true");
+  }, [searchParams]);
 
   useEffect(() => {
     let active = true;
+    setDbFarmsLoading(true);
+    setDbFarmsError(null);
+
+    const apiSort =
+      sortBy === "price-asc"
+        ? "price_asc"
+        : sortBy === "price-desc"
+          ? "price_desc"
+          : undefined;
+
     exploreApi
       .getFarms({
         search: query.trim() || undefined,
+        experience: experienceParam || undefined,
+        state: selectedLocation !== "All" ? selectedLocation : undefined,
+        sort: apiSort,
         limit: 24,
       })
       .then((res) => {
-        if (active) setApprovedDbFarms(res.farms || []);
+        if (active) {
+          setApprovedDbFarms(res.farms || []);
+          setDbFarmsLoading(false);
+        }
       })
-      .catch(() => {
-        if (active) setApprovedDbFarms([]);
+      .catch((err) => {
+        if (active) {
+          setApprovedDbFarms([]);
+          setDbFarmsError(err?.message || "Failed to load farms");
+          setDbFarmsLoading(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [query]);
+  }, [query, experienceParam, selectedLocation, sortBy]);
+
+  const clearExperienceFilter = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("experience");
+    const qs = params.toString();
+    router.push(`/farms${qs ? `?${qs}` : ""}`);
+  };
+
+  const experienceFarmStays = useMemo<FarmStay[]>(() => {
+    if (!experienceParam || !selectedExperience) return [];
+
+    const expTitleBySlug = new Map(
+      RURAL_EXPERIENCES.map((e) => [e.slug, e.title])
+    );
+
+    return approvedDbFarms
+      .map((dbFarm): FarmStay => {
+        const matchedMock = FARM_STAYS.find((fs) => {
+          const a = fs.title.toLowerCase();
+          const b = dbFarm.farmName.toLowerCase();
+          return (
+            a === b ||
+            a.includes(b.split(" ")[0]) && b.includes(a.split(" ")[0]) &&
+              fs.state.toLowerCase() === dbFarm.location.state.toLowerCase()
+          );
+        });
+
+        if (matchedMock) {
+          return matchedMock;
+        }
+
+        const mappedActivities = (dbFarm.experiences || [])
+          .map((slug) => expTitleBySlug.get(slug) || slug)
+          .slice(0, 4);
+
+        return {
+          _id: dbFarm._id,
+          slug: dbFarm._id,
+          title: dbFarm.farmName,
+          location: `${dbFarm.location.village}, ${dbFarm.location.district}`,
+          region: dbFarm.location.district,
+          state: dbFarm.location.state,
+          rating: 4.88,
+          reviewCount: 32,
+          pricePerNight: 3200,
+          shortDescription: dbFarm.description || "",
+          fullDescription: dbFarm.description || "",
+          image: dbFarm.farmImages[0] || "/images/farm-coorg.jpg",
+          gallery: dbFarm.farmImages.length
+            ? dbFarm.farmImages
+            : ["/images/farm-coorg.jpg"],
+          maxGuests: 4,
+          bedrooms: 2,
+          farmType: `${dbFarm.farmingType || "Organic"} Farm`,
+          highlights: dbFarm.cultivatedCrops.slice(0, 3),
+          activities: mappedActivities.length
+            ? mappedActivities
+            : [selectedExperience.title],
+          includedExperiences: [selectedExperience.title],
+          amenities: ["Organic Meals", "Wi-Fi", "Parking"],
+          sustainabilityBadge: `${dbFarm.farmingType || "Organic"} Certified`,
+          host: {
+            _id: typeof dbFarm.farmerId === "string" ? dbFarm.farmerId : dbFarm.farmerId._id,
+            name: dbFarm.farmerName,
+            village: dbFarm.location.village,
+            yearsHosting: 4,
+            bio: "Verified RuralRoots farming host.",
+            languages: ["Hindi", "English"],
+            verified: true,
+          },
+          featured: true,
+        };
+      })
+      .filter((stay) => {
+        if (minGuests > 0 && stay.maxGuests < minGuests) return false;
+        if (stay.pricePerNight > maxPrice) return false;
+        if (stay.rating < minRating) return false;
+        return true;
+      });
+  }, [
+    experienceParam,
+    selectedExperience,
+    approvedDbFarms,
+    minGuests,
+    maxPrice,
+    minRating,
+  ]);
 
   const savedFarmIds = useBookingStore((state) => state.savedFarmIds);
 
@@ -128,6 +275,7 @@ export function FarmsExplorer() {
   const clearAll = () => {
     setQuery("");
     setSelectedLocation("All");
+    setMinGuests(0);
     setMaxPrice(5000);
     setMinRating(0);
     setSelectedFarmTypes([]);
@@ -140,6 +288,7 @@ export function FarmsExplorer() {
   const filteredFarms = useMemo(() => {
     return FARM_STAYS.filter((farm) => {
       if (onlySaved && !savedFarmIds.includes(farm._id)) return false;
+      if (minGuests > 0 && farm.maxGuests < minGuests) return false;
 
       if (
         selectedLocation !== "All" &&
@@ -198,6 +347,7 @@ export function FarmsExplorer() {
     sortBy,
     onlySaved,
     savedFarmIds,
+    minGuests,
   ]);
 
   const filterSidebarContent = (
@@ -482,69 +632,171 @@ export function FarmsExplorer() {
 
         {/* Results Column */}
         <div className="lg:col-span-9 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-[#1F2937]/75">
-              Showing{" "}
-              <span className="font-semibold text-[#1B4332]">
-                {filteredFarms.length}
-              </span>{" "}
-              verified farm {filteredFarms.length === 1 ? "stay" : "stays"}
-            </p>
+          {/* Experience Filter Contextual Banner */}
+          {experienceParam && (
+            selectedExperience && !dbFarmsError ? (
+              <div className="rounded-3xl bg-white p-5 sm:p-6 border border-[#1B4332]/12 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={selectedExperience.image}
+                    alt={selectedExperience.title}
+                    className="h-16 w-16 rounded-2xl object-cover border border-[#1B4332]/10 shrink-0"
+                  />
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#D8F3DC] px-2.5 py-0.5 text-[11px] font-semibold text-[#1B4332]">
+                        <Sparkles className="h-3 w-3 text-[#237A37]" />
+                        {selectedExperience.title}
+                      </span>
+                      <span className="text-xs font-medium text-[#1F2937]/65">
+                        {dbFarmsLoading
+                          ? "Loading..."
+                          : `${experienceFarmStays.length} matching farm ${experienceFarmStays.length === 1 ? "stay" : "stays"}`}
+                      </span>
+                    </div>
+                    <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#1B4332]">
+                      Farm Stays Offering {selectedExperience.title}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#1F2937]/75">
+                      Explore farms where you can experience{" "}
+                      {selectedExperience.title.toLowerCase()} activities.
+                    </p>
+                  </div>
+                </div>
 
-            {(query || activeFilterCount > 0) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {query && <Badge variant="cream">Search: {query}</Badge>}
-                {selectedLocation !== "All" && (
-                  <Badge variant="cream">{selectedLocation}</Badge>
-                )}
-                {maxPrice < 5000 && (
-                  <Badge variant="cream">Up to {formatCurrency(maxPrice)}</Badge>
-                )}
-                {minRating > 0 && <Badge variant="cream">{minRating}+ Stars</Badge>}
-                {selectedActivities.map((act) => (
-                  <Badge key={act} variant="default">
-                    {act}
-                  </Badge>
-                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={clearExperienceFilter}
+                  className="shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>Clear Experience Filter</span>
+                </Button>
               </div>
-            )}
-          </div>
-
-          {filteredFarms.length === 0 ? (
-            <div className="rounded-3xl bg-white p-14 text-center border border-[#1B4332]/10 space-y-4">
-              <h3 className="font-serif text-2xl font-semibold text-[#1B4332]">
-                No matching farm stays found
-              </h3>
-              <p className="text-sm text-[#1F2937]/70 max-w-md mx-auto">
-                Try relaxing a few activity, amenity, or price filters to view
-                more verified village homesteads.
-              </p>
-              <Button onClick={clearAll}>Reset All Filters</Button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-              {filteredFarms.map((farm) => (
-                <FarmCard key={farm._id} farm={farm} />
-              ))}
-            </div>
+            ) : (
+              <div className="rounded-3xl bg-white p-10 text-center border border-rose-200 space-y-4">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                  <AlertCircle className="h-6 w-6" />
+                </div>
+                <h2 className="font-serif text-2xl font-semibold text-[#1B4332]">
+                  Invalid Experience Selected
+                </h2>
+                <p className="text-sm text-[#1F2937]/70 max-w-md mx-auto">
+                  We couldn&apos;t find a curated rural experience matching &ldquo;{experienceParam}&rdquo;.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  <Button type="button" onClick={clearExperienceFilter}>
+                    Explore All Farms
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link href="/experiences">Explore Other Experiences</Link>
+                  </Button>
+                </div>
+              </div>
+            )
           )}
 
-          {approvedDbFarms.length > 0 && !onlySaved && (
-            <div className="pt-8 border-t border-[#1B4332]/10 space-y-5">
-              <div>
-                <span className="inline-flex items-center rounded-full bg-[#D8F3DC] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#1B4332]">
-                  Verified Partner Farms
-                </span>
-                <h2 className="font-serif text-2xl font-semibold text-[#1B4332] mt-1">
-                  Newly Approved Host Farms ({approvedDbFarms.length})
-                </h2>
+          {experienceParam ? (
+            selectedExperience && !dbFarmsError && (
+              dbFarmsLoading ? (
+                <div className="rounded-3xl bg-white p-12 text-center border border-[#1B4332]/10 text-sm text-[#1F2937]/65">
+                  Finding approved farm stays offering {selectedExperience.title}...
+                </div>
+              ) : experienceFarmStays.length === 0 ? (
+                <div className="rounded-3xl bg-white p-12 text-center border border-[#1B4332]/10 space-y-4">
+                  <h3 className="font-serif text-2xl font-semibold text-[#1B4332]">
+                    No farms currently offer this experience.
+                  </h3>
+                  <p className="text-sm text-[#1F2937]/70 max-w-md mx-auto">
+                    Try clearing the experience filter or exploring other curated rural activities.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                    <Button type="button" onClick={clearExperienceFilter}>
+                      Explore All Farms
+                    </Button>
+                    <Button asChild variant="outline">
+                      <Link href="/experiences">Explore Other Experiences</Link>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                  {experienceFarmStays.map((farm) => (
+                    <FarmCard key={farm._id} farm={farm} />
+                  ))}
+                </div>
+              )
+            )
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-[#1F2937]/75">
+                  Showing{" "}
+                  <span className="font-semibold text-[#1B4332]">
+                    {filteredFarms.length}
+                  </span>{" "}
+                  verified farm {filteredFarms.length === 1 ? "stay" : "stays"}
+                </p>
+
+                {(query || activeFilterCount > 0) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {query && <Badge variant="cream">Search: {query}</Badge>}
+                    {selectedLocation !== "All" && (
+                      <Badge variant="cream">{selectedLocation}</Badge>
+                    )}
+                    {maxPrice < 5000 && (
+                      <Badge variant="cream">Up to {formatCurrency(maxPrice)}</Badge>
+                    )}
+                    {minRating > 0 && <Badge variant="cream">{minRating}+ Stars</Badge>}
+                    {selectedActivities.map((act) => (
+                      <Badge key={act} variant="default">
+                        {act}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                {approvedDbFarms.map((farm) => (
-                  <ExploreFarmCard key={farm._id} farm={farm} />
-                ))}
-              </div>
-            </div>
+
+              {filteredFarms.length === 0 ? (
+                <div className="rounded-3xl bg-white p-14 text-center border border-[#1B4332]/10 space-y-4">
+                  <h3 className="font-serif text-2xl font-semibold text-[#1B4332]">
+                    No matching farm stays found
+                  </h3>
+                  <p className="text-sm text-[#1F2937]/70 max-w-md mx-auto">
+                    Try relaxing a few activity, amenity, or price filters to view
+                    more verified village homesteads.
+                  </p>
+                  <Button onClick={clearAll}>Reset All Filters</Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                  {filteredFarms.map((farm) => (
+                    <FarmCard key={farm._id} farm={farm} />
+                  ))}
+                </div>
+              )}
+
+              {approvedDbFarms.length > 0 && !onlySaved && (
+                <div className="pt-8 border-t border-[#1B4332]/10 space-y-5">
+                  <div>
+                    <span className="inline-flex items-center rounded-full bg-[#D8F3DC] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#1B4332]">
+                      Verified Partner Farms
+                    </span>
+                    <h2 className="font-serif text-2xl font-semibold text-[#1B4332] mt-1">
+                      Newly Approved Host Farms ({approvedDbFarms.length})
+                    </h2>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {approvedDbFarms.map((farm) => (
+                      <ExploreFarmCard key={farm._id} farm={farm} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

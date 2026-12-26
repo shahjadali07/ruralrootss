@@ -47,6 +47,8 @@ function AdminFarmersContent() {
     title: string;
     mimeType: string;
   } | null>(null);
+  const [detailFarmer, setDetailFarmer] =
+    useState<AdminFarmerVerificationRecord | null>(null);
 
   const loadFarmers = useCallback(async () => {
     try {
@@ -336,6 +338,15 @@ function AdminFarmersContent() {
                     <Button
                       type="button"
                       size="sm"
+                      variant="outline"
+                      onClick={() => setDetailFarmer(f)}
+                    >
+                      <Eye className="h-3.5 w-3.5 mr-1" />
+                      View Full Details
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
                       disabled={busy}
                       onClick={() => handleVerify(f._id)}
                     >
@@ -425,6 +436,99 @@ function AdminFarmersContent() {
                   className="max-h-[460px] mx-auto object-contain"
                 />
               )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Full Farmer / Host Details Modal */}
+      <Dialog
+        open={Boolean(detailFarmer)}
+        onOpenChange={(open) => !open && setDetailFarmer(null)}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              {detailFarmer?.fullName} — Full Farmer / Host Details
+            </DialogTitle>
+          </DialogHeader>
+          {detailFarmer && (
+            <div className="space-y-4 mt-2 max-h-[70vh] overflow-y-auto text-xs">
+              <div className="rounded-xl bg-[#FAF8F2] border border-[#E6DFD1] p-4 grid sm:grid-cols-2 gap-2.5">
+                <div>
+                  <span className="text-[#6B7280]">Full Name: </span>
+                  <strong className="text-[#1B4332]">{detailFarmer.fullName}</strong>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Mobile Number: </span>
+                  <strong className="text-[#1B4332]">{detailFarmer.mobileNumber}</strong>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Email: </span>
+                  <strong className="text-[#1B4332]">
+                    {detailFarmer.email || detailFarmer.userId?.email || "—"}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Verification Status: </span>
+                  <Badge variant="outline">{detailFarmer.verificationStatus}</Badge>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Location: </span>
+                  <strong>
+                    {detailFarmer.village}, {detailFarmer.district}, {detailFarmer.state}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">PIN Code: </span>
+                  <strong>{detailFarmer.pincode || "—"}</strong>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-[#6B7280]">Complete Address: </span>
+                  <strong>{detailFarmer.address || "—"}</strong>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Account Status: </span>
+                  <strong>{detailFarmer.userId?.accountStatus || "active"}</strong>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Joined On: </span>
+                  <strong>
+                    {new Date(detailFarmer.createdAt).toLocaleDateString()}
+                  </strong>
+                </div>
+              </div>
+
+              {detailFarmer.identityDocuments &&
+                detailFarmer.identityDocuments.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="font-semibold text-[#1B4332]">
+                      Identity Documents ({detailFarmer.identityDocuments.length})
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {detailFarmer.identityDocuments.map((doc) => (
+                        <Button
+                          key={doc._id}
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setPreviewDoc({
+                              farmerId: detailFarmer._id,
+                              docId: doc._id,
+                              title: `${doc.docType} (${doc.originalName || doc.filename})`,
+                              mimeType: doc.mimeType,
+                            })
+                          }
+                          className="text-xs"
+                        >
+                          <FileText className="h-3.5 w-3.5 mr-1" />
+                          {doc.docType}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
             </div>
           )}
         </DialogContent>

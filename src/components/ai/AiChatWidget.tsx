@@ -24,6 +24,7 @@ import {
   Pause,
   Play,
   Square,
+  Minus,
 } from "lucide-react";
 import {
   AiBookingContext,
@@ -103,9 +104,13 @@ const INITIAL_SUGGESTIONS = LANG_UI.en.suggestions;
 export function AiChatWidget({
   selectedBookFarm,
   onClearBookFarm,
+  floating = false,
+  onClose,
 }: {
   selectedBookFarm?: { _id: string; farmName: string } | null;
   onClearBookFarm?: () => void;
+  floating?: boolean;
+  onClose?: () => void;
 } = {}) {
   const { user } = useAuth();
 
@@ -143,6 +148,7 @@ export function AiChatWidget({
   const recognitionRef = useRef<{
     stop: () => void;
   } | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     try {
@@ -170,6 +176,10 @@ export function AiChatWidget({
       recognitionRef.current?.stop();
     };
   }, []);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, sending]);
 
   const uiLangKey: "en" | "hi" | "hinglish" =
     selectedLang === "auto" ? detectedLang : selectedLang;
@@ -669,24 +679,32 @@ export function AiChatWidget({
   };
 
   return (
-    <div className="w-full max-w-[390px] mx-auto overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_14px_40px_-16px_rgba(0,0,0,0.14)] flex flex-col min-h-[520px]">
-      {/* GPT-Inspired Charcoal & Emerald-Teal Header */}
-      <div className="bg-[#171717] border-b border-[#2A2A2A] px-4 py-3 text-white space-y-2.5">
+    <div
+      className={
+        floating
+          ? "w-[calc(100vw-1.5rem)] sm:w-[380px] h-[min(550px,calc(100dvh-7rem))] overflow-hidden rounded-2xl border border-[#1B4332]/15 bg-white shadow-[0_24px_60px_-15px_rgba(27,67,50,0.32)] flex flex-col"
+          : "w-full max-w-[390px] mx-auto overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_14px_40px_-16px_rgba(0,0,0,0.14)] flex flex-col min-h-[520px]"
+      }
+    >
+      {/* RuralRoots Forest Green Header */}
+      <div className="bg-[#1B4332] border-b border-[#2D6A4F] px-4 py-3 text-white space-y-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="relative h-9 w-9 rounded-xl bg-[#10A37F] flex items-center justify-center text-white shadow-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="relative h-9 w-9 shrink-0 rounded-xl bg-[#2D6A4F] ring-1 ring-white/20 flex items-center justify-center text-[#D8F3DC] shadow-sm">
               <Sparkles className="h-4 w-4" />
-              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#34D399] ring-2 ring-[#171717]" />
+              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#52B788] ring-2 ring-[#1B4332]" />
             </div>
-            <div>
-              <h3 className="font-semibold text-[14px] tracking-tight text-[#FAFAFA] leading-tight">
+            <div className="min-w-0">
+              <h3 className="font-semibold text-[14px] tracking-tight text-white leading-tight truncate">
                 RuralRoots AI Assistant
               </h3>
-              <p className="text-[11px] text-[#A3A3A3]">{ui.subtitle}</p>
+              <p className="text-[11px] text-[#D8F3DC]/85 truncate">
+                Online · {ui.subtitle}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             {user && (
               <button
                 type="button"
@@ -694,8 +712,8 @@ export function AiChatWidget({
                 title="Conversation History"
                 className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
                   historyOpen
-                    ? "bg-[#10A37F] text-white border-[#10A37F]"
-                    : "bg-[#262626] text-[#E5E5E5] hover:bg-[#333333] border-white/10"
+                    ? "bg-[#52B788] text-[#1B4332] border-[#52B788]"
+                    : "bg-white/10 text-white hover:bg-white/20 border-white/15"
                 }`}
               >
                 <History className="h-3.5 w-3.5" />
@@ -705,7 +723,7 @@ export function AiChatWidget({
               type="button"
               onClick={handleNewChat}
               title="New Chat"
-              className="p-1.5 rounded-lg bg-[#262626] text-[#E5E5E5] hover:bg-[#333333] border border-white/10 transition-all cursor-pointer"
+              className="p-1.5 rounded-lg bg-white/10 text-white hover:bg-white/20 border border-white/15 transition-all cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
@@ -713,23 +731,34 @@ export function AiChatWidget({
               type="button"
               onClick={handleClearChat}
               title="Clear Chat"
-              className="p-1.5 rounded-lg bg-[#262626] text-[#E5E5E5] hover:bg-[#333333] border border-white/10 transition-all cursor-pointer"
+              className="p-1.5 rounded-lg bg-white/10 text-white hover:bg-white/20 border border-white/15 transition-all cursor-pointer"
             >
               <Eraser className="h-3.5 w-3.5" />
             </button>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                title="Minimize chat"
+                aria-label="Minimize chat"
+                className="p-1.5 rounded-lg bg-white/10 text-white hover:bg-white/20 border border-white/15 transition-all cursor-pointer"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#262626] px-2 py-1">
-            <Globe className="h-3 w-3 text-[#10A37F]" />
+          <div className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-2 py-1">
+            <Globe className="h-3 w-3 text-[#D8F3DC]" />
             <select
               value={selectedLang}
               onChange={(e) =>
                 handleLanguageChange(e.target.value as AiChatLanguage)
               }
               aria-label="Assistant language"
-              className="bg-transparent text-[11px] font-medium text-[#FAFAFA] focus:outline-none [&>option]:text-[#171717]"
+              className="bg-transparent text-[11px] font-medium text-white focus:outline-none [&>option]:text-[#1B4332]"
             >
               <option value="auto">Auto</option>
               <option value="en">English</option>
@@ -747,8 +776,8 @@ export function AiChatWidget({
             title={voiceMode ? "Disable Voice Mode" : "Enable Voice Mode"}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all cursor-pointer ${
               voiceMode
-                ? "bg-[#10A37F] text-white border-[#10A37F] font-semibold"
-                : "bg-[#262626] text-[#E5E5E5] hover:bg-[#333333] border-white/10"
+                ? "bg-[#52B788] text-[#1B4332] border-[#52B788] font-semibold"
+                : "bg-white/10 text-white hover:bg-white/20 border-white/15"
             }`}
           >
             {voiceMode ? (
@@ -765,8 +794,8 @@ export function AiChatWidget({
             title={userLoc ? "Disable location sharing" : "Use My Location"}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all cursor-pointer ${
               userLoc
-                ? "bg-[#10A37F] text-white border-[#10A37F] font-semibold"
-                : "bg-[#262626] text-[#E5E5E5] hover:bg-[#333333] border-white/10"
+                ? "bg-[#D8F3DC] text-[#1B4332] border-[#D8F3DC] font-semibold"
+                : "bg-white/10 text-white hover:bg-white/20 border-white/15"
             }`}
           >
             <LocateFixed className="h-3.5 w-3.5" />
@@ -779,7 +808,7 @@ export function AiChatWidget({
               value={radiusKm}
               onChange={(e) => setRadiusKm(Number(e.target.value))}
               aria-label="Search radius"
-              className="rounded-lg border border-white/10 bg-[#262626] px-2 py-1 text-[11px] text-[#FAFAFA] focus:outline-none [&>option]:text-[#171717]"
+              className="rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-[11px] text-white focus:outline-none [&>option]:text-[#1B4332]"
             >
               {[5, 10, 20, 50, 100].map((r) => (
                 <option key={r} value={r}>
@@ -792,7 +821,7 @@ export function AiChatWidget({
       </div>
 
       {/* Body Container */}
-      <div className="flex-1 flex flex-col p-3.5 space-y-3 bg-[#F9FAFB]">
+      <div className="flex-1 min-h-0 flex flex-col p-3.5 space-y-2.5 bg-[#F8F5EC]/45">
 
       {/* Active Playback Controls (only shown while speaking/paused) */}
       {ttsState !== "idle" && (
@@ -891,7 +920,11 @@ export function AiChatWidget({
       )}
 
       {/* Messages */}
-      <div className="flex-1 space-y-2.5 min-h-[260px] max-h-[360px] overflow-y-auto pr-1 text-xs">
+      <div
+        className={`flex-1 space-y-2.5 overflow-y-auto pr-1 text-xs ${
+          floating ? "min-h-0" : "min-h-[260px] max-h-[360px]"
+        }`}
+      >
         {messages.map((m, idx) =>
           m.failed ? (
             <div
@@ -967,11 +1000,12 @@ export function AiChatWidget({
         {/* Typing Animation */}
         {sending && (
           <div className="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-[#E5E7EB] px-3.5 py-2.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#10A37F] animate-bounce [animation-delay:-0.3s]" />
-            <span className="h-1.5 w-1.5 rounded-full bg-[#10A37F] animate-bounce [animation-delay:-0.15s]" />
-            <span className="h-1.5 w-1.5 rounded-full bg-[#10A37F] animate-bounce" />
+            <span className="h-1.5 w-1.5 rounded-full bg-[#1B4332] animate-bounce [animation-delay:-0.3s]" />
+            <span className="h-1.5 w-1.5 rounded-full bg-[#52B788] animate-bounce [animation-delay:-0.15s]" />
+            <span className="h-1.5 w-1.5 rounded-full bg-[#1B4332] animate-bounce" />
           </div>
         )}
+        <div ref={messagesEndRef} />
       </div>
 
       {/* Booking Success Card */}
@@ -1243,33 +1277,46 @@ export function AiChatWidget({
         </div>
       )}
 
-      {/* Clean GPT-Style Composer */}
+      {/* Composer with Enter-to-send & Shift+Enter newline */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          if (sending || !input.trim()) return;
           setVoiceError("");
           sendMessage(input);
         }}
-        className="flex items-center gap-1.5 rounded-xl border border-[#D9D9E3] bg-white p-1.5 pl-3.5 shadow-sm focus-within:border-[#10A37F] focus-within:ring-2 focus-within:ring-[#10A37F]/15 transition-all"
+        className="flex items-end gap-1.5 rounded-xl border border-[#1B4332]/20 bg-white p-1.5 pl-3 shadow-sm focus-within:border-[#1B4332] focus-within:ring-2 focus-within:ring-[#52B788]/25 transition-all shrink-0"
       >
-        <input
+        <textarea
+          rows={1}
           value={input}
+          disabled={sending}
           onChange={(e) => {
             if (voiceError) setVoiceError("");
             setInput(e.target.value);
           }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              if (!sending && input.trim()) {
+                setVoiceError("");
+                sendMessage(input);
+              }
+            }
+          }}
           placeholder={ui.placeholder}
-          className="flex-1 bg-transparent text-xs text-[#171717] placeholder:text-[#9CA3AF] focus:outline-none"
+          className="flex-1 resize-none bg-transparent py-1.5 text-xs text-[#171717] placeholder:text-[#9CA3AF] focus:outline-none max-h-24 overflow-y-auto disabled:opacity-60"
         />
         <button
           type="button"
+          disabled={sending}
           onClick={handleVoiceInput}
           title="Voice input"
           aria-label="Voice input"
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer disabled:opacity-40 ${
             listening
               ? "bg-red-500 text-white animate-pulse"
-              : "text-[#525252] hover:bg-[#F3F4F6] hover:text-[#171717]"
+              : "text-[#1B4332]/70 hover:bg-[#D8F3DC]/60 hover:text-[#1B4332]"
           }`}
         >
           {listening ? (
@@ -1282,9 +1329,13 @@ export function AiChatWidget({
           type="submit"
           disabled={sending || !input.trim()}
           aria-label="Send message"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#10A37F] text-white hover:bg-[#0E8C6D] disabled:opacity-40 transition-colors cursor-pointer"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1B4332] text-white hover:bg-[#2D6A4F] disabled:opacity-40 transition-colors cursor-pointer"
         >
-          <Send className="h-3.5 w-3.5" />
+          {sending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Send className="h-3.5 w-3.5" />
+          )}
         </button>
       </form>
       </div>
