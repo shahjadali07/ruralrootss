@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -31,6 +31,15 @@ export function DashboardSidebar({
   onCloseMobile,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
 
   const isDense = items.length > 8;
 
@@ -149,7 +158,7 @@ export function DashboardSidebar({
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Close sidebar"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F8F5EC] text-[#1B4332]"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F8F5EC] text-[#1B4332]"
               >
                 <X className="h-4.5 w-4.5" />
               </button>

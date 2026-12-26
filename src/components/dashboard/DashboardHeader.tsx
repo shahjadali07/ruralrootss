@@ -20,16 +20,16 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
   return (
     <div className="rounded-3xl bg-white p-5 sm:p-7 border border-[#1B4332]/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div className="flex items-start gap-3.5">
+      <div className="flex items-start gap-3.5 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileSidebar}
           aria-label="Open dashboard menu"
-          className="lg:hidden mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F8F5EC] text-[#1B4332] border border-[#1B4332]/10"
+          className="lg:hidden mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F8F5EC] text-[#1B4332] border border-[#1B4332]/10"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className="space-y-1">
+        <div className="space-y-1 min-w-0">
           {badge && (
             <span className="inline-flex items-center rounded-full bg-[#D8F3DC] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#1B4332]">
               {badge}

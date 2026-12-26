@@ -140,8 +140,8 @@ export function AgriStorefrontSection() {
           </motion.div>
 
           {/* Right Tactile Animated Collage */}
-          <div className="lg:col-span-7 relative min-h-[430px] sm:min-h-[470px] flex items-center justify-center">
-            <div className="relative w-full max-w-[560px] h-[440px] sm:h-[470px]">
+          <div className="lg:col-span-7 relative sm:min-h-[470px] flex items-center justify-center">
+            <div className="relative w-full max-w-[560px] flex flex-col gap-4 sm:block sm:h-[470px]">
               {/* Top annotation */}
               <motion.div
                 initial={{ opacity: 0, y: -8 }}
@@ -180,7 +180,7 @@ export function AgriStorefrontSection() {
                   opacity: { duration: 0.5 },
                 }}
                 whileHover={{ rotate: 0, scale: 1.04, y: -4, zIndex: 30 }}
-                className="absolute top-6 left-2 sm:left-6 w-52 sm:w-64 bg-white p-3 pb-4 rounded-sm shadow-[0_20px_40px_-12px_rgba(0,0,0,0.22)] border border-black/5 z-10 cursor-pointer"
+                className="relative sm:absolute sm:top-6 sm:left-6 w-full max-w-[260px] mx-auto sm:mx-0 sm:w-64 bg-white p-3 pb-4 rounded-sm shadow-[0_20px_40px_-12px_rgba(0,0,0,0.22)] border border-black/5 z-10 cursor-pointer"
               >
                 {/* Tape strips */}
                 <div className="absolute -top-2.5 left-4 w-12 h-4 bg-white/80 backdrop-blur-xs -rotate-12 shadow-2xs border border-black/5 z-10" />
@@ -236,7 +236,7 @@ export function AgriStorefrontSection() {
                   opacity: { duration: 0.5, delay: 0.1 }
                 }}
                 whileHover={{ rotate: 0, scale: 1.04, y: -3, zIndex: 30 }}
-                className="absolute top-3 right-0 sm:right-2 w-64 sm:w-72 z-20"
+                className="relative sm:absolute sm:top-3 sm:right-2 w-full sm:w-72 z-20"
               >
                 <Link
                   href="/experiences"
@@ -304,7 +304,7 @@ export function AgriStorefrontSection() {
                   opacity: { duration: 0.5, delay: 0.2 }
                 }}
                 whileHover={{ scale: 1.04, y: -3, zIndex: 30 }}
-                className="absolute top-44 sm:top-44 right-1 sm:right-4 w-64 sm:w-72 z-20"
+                className="relative sm:absolute sm:top-44 sm:right-4 w-full sm:w-72 z-20"
               >
                 <Link
                   href="/handloom-artisans"
@@ -382,7 +382,7 @@ export function AgriStorefrontSection() {
                   opacity: { duration: 0.5, delay: 0.25 }
                 }}
                 whileHover={{ rotate: 0, scale: 1.04, y: -3, zIndex: 30 }}
-                className="absolute bottom-2 left-14 sm:left-28 w-60 sm:w-68 z-20"
+                className="relative sm:absolute sm:bottom-2 sm:left-28 w-full sm:w-68 z-20"
               >
                 <Link
                   href="/farms"

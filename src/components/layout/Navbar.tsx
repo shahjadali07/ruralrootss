@@ -94,6 +94,21 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
+    setMobileOpen(false);
+    setMoreOpen(false);
+    setAccountOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
+
+  useEffect(() => {
     const onOutside = (e: MouseEvent) => {
       if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
         setMoreOpen(false);
@@ -136,7 +151,7 @@ export function Navbar() {
         {/* Center: Clean Borderless Editorial Navigation */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden lg:flex items-center gap-6"
+          className="hidden lg:flex items-center gap-4 xl:gap-6"
         >
           {PRIMARY_LINKS.map((item) => {
             const active = pathname.startsWith(item.href);
@@ -372,7 +387,7 @@ export function Navbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
             className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-full transition-colors",
+              "flex h-11 w-11 items-center justify-center rounded-full transition-colors",
               transparentHero
                 ? "bg-white/15 text-white border border-white/25"
                 : "bg-white text-[#1B4332] border border-[#1B4332]/15"
@@ -385,7 +400,7 @@ export function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden border-t border-[#1B4332]/10 bg-[#F8F5EC] px-4 py-5 shadow-lg max-h-[80vh] overflow-y-auto">
+        <div className="lg:hidden border-t border-[#1B4332]/10 bg-[#F8F5EC] px-4 py-5 shadow-lg max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain">
           <nav className="flex flex-col gap-1">
             {[...PRIMARY_LINKS, ...MORE_LINKS].map((item) => {
               const active = pathname.startsWith(item.href);
@@ -395,7 +410,7 @@ export function Navbar() {
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    "px-4 py-2.5 rounded-2xl text-sm font-medium transition-colors",
+                    "min-h-[44px] flex items-center px-4 py-2.5 rounded-2xl text-sm font-medium transition-colors",
                     active
                       ? "bg-[#D8F3DC] text-[#1B4332] font-semibold"
                       : "text-[#1F2937] hover:bg-white"
