@@ -338,7 +338,10 @@ async function buildPaymentReceipt({ user, paymentId }) {
 
   const payment = await Payment.findById(paymentId)
     .populate("userId", "name email")
-    .populate("bookingId", "bookingCode bookingDate checkOutDate timeSlot visitors")
+    .populate(
+      "bookingId",
+      "bookingCode bookingDate checkOutDate timeSlot visitors selectedActivities selectedExperiences"
+    )
     .populate("farmId", "farmName location")
     .lean();
 
@@ -368,6 +371,8 @@ async function buildPaymentReceipt({ user, paymentId }) {
     farmName: farm.farmName || "Verified RuralRoots Farm",
     bookingReference: booking.bookingCode || "N/A",
     bookingDates,
+    visitors: booking.visitors || 1,
+    experiences: booking.selectedExperiences || [],
     amount: payment.amount,
     currency: payment.currency || "INR",
     paymentMethod: payment.paymentMethod,

@@ -55,38 +55,38 @@ export function AvailabilityCalendar({
   }, [currentMonth]);
 
   return (
-    <div className="rounded-2xl border border-[#E6DFD1] bg-white p-4 sm:p-5 space-y-4">
+    <div className="rounded-2xl border border-[#E6DFD1] bg-white p-3 space-y-2.5">
       <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
-          className="h-8 w-8 rounded-full border border-[#D8D0C0] flex items-center justify-center text-[#1B4332] hover:bg-[#F8F5EC]"
+          className="h-7 w-7 rounded-full border border-[#D8D0C0] flex items-center justify-center text-[#1B4332] hover:bg-[#F8F5EC]"
           aria-label="Previous month"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-3.5 w-3.5" />
         </button>
-        <h3 className="font-serif text-lg font-semibold text-[#1B4332]">
+        <h3 className="font-serif text-sm sm:text-base font-semibold text-[#1B4332]">
           {format(currentMonth, "MMMM yyyy")}
         </h3>
         <button
           type="button"
           onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
-          className="h-8 w-8 rounded-full border border-[#D8D0C0] flex items-center justify-center text-[#1B4332] hover:bg-[#F8F5EC]"
+          className="h-7 w-7 rounded-full border border-[#D8D0C0] flex items-center justify-center text-[#1B4332] hover:bg-[#F8F5EC]"
           aria-label="Next month"
         >
-          <ChevronRight className="h-4 w-4" />
+          <ChevronRight className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-          <div key={d} className="py-1">
+          <div key={d} className="py-0.5">
             {d}
           </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-1">
         {days.map((day) => {
           const ymd = format(day, "yyyy-MM-dd");
           const inMonth = isSameMonth(day, currentMonth);
@@ -115,7 +115,7 @@ export function AvailabilityCalendar({
               disabled={disabled}
               onClick={() => onSelectDate(ymd)}
               className={cn(
-                "relative h-11 rounded-xl text-xs font-medium flex flex-col items-center justify-center border transition-all",
+                "relative h-8 rounded-lg text-[11px] font-medium flex flex-col items-center justify-center border transition-all",
                 !inMonth && "opacity-35",
                 isSelected
                   ? "bg-[#1B4332] text-white border-[#1B4332] shadow-sm"
@@ -155,7 +155,7 @@ export function AvailabilityCalendar({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[#F3EFE4] text-[11px] text-[#6B7280]">
+      <div className="flex flex-wrap items-center gap-3 pt-1.5 border-t border-[#F3EFE4] text-[10px] text-[#6B7280]">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-[#52B788]" /> Available
         </span>

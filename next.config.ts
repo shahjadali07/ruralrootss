@@ -17,6 +17,16 @@ const nextConfig: NextConfig = {
 
   partialPrefetching: true,
 
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "res.cloudinary.com",
+        pathname: "/**",
+      },
+    ],
+  },
+
   experimental: {
     proxyClientMaxBodySize: "50mb",
   },

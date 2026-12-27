@@ -24,26 +24,28 @@ import { useAuth } from "@/context/AuthContext";
 import {
   CropListingRecord,
   farmerApi,
+  FarmerProfileRecord,
   FarmRecord,
 } from "@/lib/api/farmerApi";
+import { FarmerVerificationCard } from "@/components/farmer/FarmerVerificationCard";
 
 function FarmerDashboardContent() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [profileCompleted, setProfileCompleted] = useState(false);
+  const [profile, setProfile] = useState<FarmerProfileRecord | null>(null);
   const [farms, setFarms] = useState<FarmRecord[]>([]);
   const [crops, setCrops] = useState<CropListingRecord[]>([]);
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      farmerApi.getProfile(),
+      farmerApi.getProfile().catch(() => null),
       farmerApi.getMyFarms(),
       farmerApi.getMyCrops(),
     ])
       .then(([profRes, farmsRes, cropsRes]) => {
         if (!active) return;
-        setProfileCompleted(Boolean(profRes.profile?.profileCompleted));
+        setProfile(profRes?.profile || null);
         setFarms(farmsRes.farms);
         setCrops(cropsRes.crops);
       })
@@ -74,12 +76,24 @@ function FarmerDashboardContent() {
       headerSubtitle="Manage your farmer profile, registered farms, and marketplace crop listings."
       headerActions={
         <div className="flex flex-wrap gap-2">
-          <Button asChild size="sm" variant="outline">
-            <Link href="/farmer/farms/add">
+          {profile?.verificationStatus === "Verified" ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href="/farmer/farms/add">
+                <PlusCircle className="h-4 w-4" />
+                <span>Register Farm</span>
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled
+              title="Complete and verify your profile before registering a farm"
+            >
               <PlusCircle className="h-4 w-4" />
               <span>Register Farm</span>
-            </Link>
-          </Button>
+            </Button>
+          )}
           <Button asChild size="sm">
             <Link href="/farmer/crops/add">
               <PackagePlus className="h-4 w-4" />
@@ -93,48 +107,7 @@ function FarmerDashboardContent() {
         <DashboardSkeleton />
       ) : (
         <div className="space-y-6">
-          {/* Profile Completion Indicator */}
-          <div className="rounded-3xl bg-white p-5 sm:p-6 border border-[#1B4332]/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-              {profileCompleted ? (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D8F3DC] text-[#1B4332]">
-                  <CheckCircle2 className="h-5 w-5" />
-                </div>
-              ) : (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-                  <AlertCircle className="h-5 w-5" />
-                </div>
-              )}
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="font-sans text-base font-semibold text-[#1B4332]">
-                    Farmer Profile Status
-                  </h2>
-                  <Badge
-                    className={
-                      profileCompleted
-                        ? "bg-[#D8F3DC] text-[#1B4332]"
-                        : "bg-amber-100 text-amber-800"
-                    }
-                  >
-                    {profileCompleted ? "100% Complete" : "Incomplete"}
-                  </Badge>
-                </div>
-                <p className="text-xs text-[#1F2937]/70 mt-1">
-                  {profileCompleted
-                    ? "Your farmer profile is complete and verified for farm & crop submissions."
-                    : "Complete your farmer profile before registering farms or publishing crops."}
-                </p>
-              </div>
-            </div>
-
-            <Button asChild size="sm" variant={profileCompleted ? "outline" : "default"}>
-              <Link href="/farmer/profile">
-                <span>{profileCompleted ? "Edit Profile" : "Complete Profile"}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </div>
+          <FarmerVerificationCard profile={profile} />
 
           {/* KPI Stats */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

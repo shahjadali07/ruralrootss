@@ -17,6 +17,7 @@ import {
   Package,
   MapPin,
   Loader2,
+  RotateCcw,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
@@ -119,6 +120,11 @@ function TouristDashboardContent() {
       exact: true,
     },
     { label: "My Farm Bookings", href: "/buyer/bookings", icon: CalendarCheck },
+    {
+      label: "Refund Status",
+      href: "/buyer/payments?filter=REFUNDED",
+      icon: RotateCcw,
+    },
     { label: "Explore Farms", href: "/explore-farms", icon: Sprout },
     { label: "Shopping Cart", href: "/buyer/cart", icon: ShoppingCart },
     { label: "Produce Orders", href: "/buyer/orders", icon: Package },
@@ -254,12 +260,20 @@ function TouristDashboardContent() {
       headerTitle={`Welcome, ${user?.name || "Traveler"}!`}
       headerSubtitle="Track your farm visits, manage your wishlist, share reviews, and explore rural India."
       headerActions={
-        <Button asChild size="sm">
-          <Link href="/explore-farms">
-            <span>Explore Farms</span>
-            <ArrowRight className="h-4 w-4 ml-1" />
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href="/buyer/payments?filter=REFUNDED">
+              <RotateCcw className="h-4 w-4 mr-1.5" />
+              <span>Refund Status</span>
+            </Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/explore-farms">
+              <span>Explore Farms</span>
+              <ArrowRight className="h-4 w-4 ml-1" />
+            </Link>
+          </Button>
+        </div>
       }
     >
       {loading || !data ? (

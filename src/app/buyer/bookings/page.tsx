@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { BookingRecord, BookingStatus, bookingApi } from "@/lib/api/bookingApi";
+import { paymentApi, PaymentRecord } from "@/lib/api/paymentApi";
 import {
   CancellationPolicyQuote,
   lifecycleApi,
@@ -43,6 +44,9 @@ function BuyerBookingsContent() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
+  const [paymentsByBookingId, setPaymentsByBookingId] = useState<
+    Record<string, PaymentRecord>
+  >({});
   const [tab, setTab] = useState<
     "upcoming" | "pending" | "confirmed" | "cancelled" | "completed"
   >("upcoming");
@@ -54,6 +58,14 @@ function BuyerBookingsContent() {
     useState<CancellationPolicyQuote | null>(null);
   const [cancelReason, setCancelReason] = useState("Change of travel plans");
   const [cancelComments, setCancelComments] = useState("");
+  const [cancelSubmitted, setCancelSubmitted] = useState<{
+    bookingCode: string;
+    paymentStatus: string;
+    refundStatus: string;
+    refundAmount: number;
+    refundPercentage: number;
+    message: string;
+  } | null>(null);
 
   // Modification modal state
   const [modTarget, setModTarget] = useState<BookingRecord | null>(null);
@@ -63,17 +75,46 @@ function BuyerBookingsContent() {
   const [modReason, setModReason] = useState("");
   const [modQuote, setModQuote] = useState<ModificationQuote | null>(null);
 
+  const mapPayments = (list: PaymentRecord[]) => {
+    const map: Record<string, PaymentRecord> = {};
+    for (const p of list) {
+      const bId =
+        typeof p.bookingId === "object" && p.bookingId !== null
+          ? (p.bookingId as { _id: string })._id
+          : String(p.bookingId || "");
+      if (!bId) continue;
+      // Prefer REFUNDED or SUCCESS over PENDING/FAILED
+      const prev = map[bId];
+      if (
+        !prev ||
+        p.status === "REFUNDED" ||
+        (p.status === "SUCCESS" && prev.status !== "REFUNDED")
+      ) {
+        map[bId] = p;
+      }
+    }
+    return map;
+  };
+
   const reloadBookings = async () => {
-    const res = await bookingApi.getMyBookings("all");
+    const [res, payRes] = await Promise.all([
+      bookingApi.getMyBookings("all"),
+      paymentApi.getMyPayments().catch(() => ({ payments: [] as PaymentRecord[] })),
+    ]);
     setBookings(res.bookings);
+    setPaymentsByBookingId(mapPayments(payRes.payments || []));
   };
 
   useEffect(() => {
     let active = true;
-    bookingApi
-      .getMyBookings("all")
-      .then((res) => {
-        if (active) setBookings(res.bookings);
+    Promise.all([
+      bookingApi.getMyBookings("all"),
+      paymentApi.getMyPayments().catch(() => ({ payments: [] as PaymentRecord[] })),
+    ])
+      .then(([res, payRes]) => {
+        if (!active) return;
+        setBookings(res.bookings);
+        setPaymentsByBookingId(mapPayments(payRes.payments || []));
       })
       .catch((err) => {
         if (!active) return;
@@ -95,6 +136,7 @@ function BuyerBookingsContent() {
   const openCancelModal = async (booking: BookingRecord) => {
     setCancelTarget(booking);
     setCancelQuote(null);
+    setCancelSubmitted(null);
     setCancelReason("Change of travel plans");
     setCancelComments("");
     try {
@@ -107,12 +149,6 @@ function BuyerBookingsContent() {
 
   const handleSubmitCancellation = async () => {
     if (!cancelTarget) return;
-    if (
-      !window.confirm(
-        `Submit cancellation request for ${cancelTarget.bookingCode}?`
-      )
-    )
-      return;
     setBusyId(cancelTarget._id);
     try {
       const res = await lifecycleApi.requestTouristCancellation(
@@ -120,7 +156,22 @@ function BuyerBookingsContent() {
         { reason: cancelReason, comments: cancelComments }
       );
       await reloadBookings();
-      setCancelTarget(null);
+      const linkedPayment = paymentsByBookingId[cancelTarget._id];
+      const isPaid =
+        (cancelTarget as { paymentStatus?: string }).paymentStatus === "paid" ||
+        linkedPayment?.status === "SUCCESS";
+      setCancelSubmitted({
+        bookingCode: cancelTarget.bookingCode,
+        paymentStatus: isPaid ? "Paid" : "Unpaid",
+        refundStatus: isPaid
+          ? res.policy.refundAmount > 0
+            ? "Pending Admin Review"
+            : "No Refund Eligible (0%)"
+          : "No Refund Needed (Booking Unpaid)",
+        refundAmount: isPaid ? res.policy.refundAmount : 0,
+        refundPercentage: isPaid ? res.policy.refundPercentage : 0,
+        message: res.message,
+      });
       toast({
         title: "Cancellation Requested",
         description: res.message,
@@ -274,6 +325,26 @@ function BuyerBookingsContent() {
                 const farm =
                   typeof booking.farm === "object" ? booking.farm : null;
                 const img = farm?.farmImages?.[0] || "/images/farm-coorg.jpg";
+                const linkedPayment = paymentsByBookingId[booking._id];
+                const rawLifecycle = (
+                  booking as { lifecycleStatus?: string; paymentStatus?: string }
+                ).lifecycleStatus;
+                const isPaid =
+                  (booking as { paymentStatus?: string }).paymentStatus === "paid" ||
+                  linkedPayment?.status === "SUCCESS";
+
+                const refundLabel =
+                  linkedPayment?.status === "REFUNDED"
+                    ? `Refunded (${formatCurrency(linkedPayment.amount)})`
+                    : rawLifecycle === "CANCELLATION_REQUESTED" ||
+                        rawLifecycle === "UNDER_REVIEW" ||
+                        linkedPayment?.refundRequestStatus === "REQUESTED"
+                      ? "Refund: Pending Admin Review"
+                      : linkedPayment?.refundRequestStatus === "REJECTED"
+                        ? "Refund: Rejected"
+                        : isPaid
+                          ? "Payment: Paid"
+                          : "Payment: Unpaid";
 
                 return (
                   <div
@@ -336,6 +407,18 @@ function BuyerBookingsContent() {
                             <Users className="h-3.5 w-3.5 text-[#52B788]" />
                             {booking.visitors} visitor(s)
                           </span>
+                          <Badge
+                            variant={
+                              linkedPayment?.status === "REFUNDED" || isPaid
+                                ? "forest"
+                                : rawLifecycle === "CANCELLATION_REQUESTED" ||
+                                    rawLifecycle === "UNDER_REVIEW"
+                                  ? "earth"
+                                  : "cream"
+                            }
+                          >
+                            {refundLabel}
+                          </Badge>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -388,78 +471,162 @@ function BuyerBookingsContent() {
           {cancelTarget && (
             <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
               <div className="w-full max-w-md rounded-3xl bg-white p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-serif text-xl font-bold text-[#1B4332]">
-                    Request Cancellation ({cancelTarget.bookingCode})
-                  </h3>
-                  <Badge variant="earth">DEMO POLICY</Badge>
-                </div>
-
-                {cancelQuote && (
-                  <div className="rounded-2xl bg-[#FAF8F2] border border-[#E6DFD1] p-3.5 text-xs space-y-1.5">
-                    <p className="font-semibold text-[#1B4332]">
-                      Estimated Simulated Refund:{" "}
-                      {formatCurrency(cancelQuote.refundAmount)} (
-                      {cancelQuote.refundPercentage}%)
+                {cancelSubmitted ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-serif text-xl font-bold text-[#1B4332]">
+                        Cancellation &amp; Refund Status
+                      </h3>
+                      <Badge variant="forest">SUBMITTED</Badge>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF8F2] border border-[#E6DFD1] p-4 space-y-2 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-[#6B7280]">Booking Code</span>
+                        <span className="font-semibold text-[#1B4332]">
+                          {cancelSubmitted.bookingCode}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[#6B7280]">Payment Status</span>
+                        <span className="font-semibold text-[#1B4332]">
+                          {cancelSubmitted.paymentStatus}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[#6B7280]">Refund Status</span>
+                        <span className="font-semibold text-[#A47148]">
+                          {cancelSubmitted.refundStatus}
+                        </span>
+                      </div>
+                      {cancelSubmitted.paymentStatus === "Paid" && (
+                        <div className="flex justify-between border-t border-[#E6DFD1] pt-2">
+                          <span className="text-[#6B7280]">Estimated Refund</span>
+                          <span className="font-bold text-[#1B4332]">
+                            {formatCurrency(cancelSubmitted.refundAmount)} (
+                            {cancelSubmitted.refundPercentage}%)
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#52606D]">
+                      {cancelSubmitted.message}
                     </p>
-                    <p className="text-[#6B7280]">{cancelQuote.tierLabel}</p>
-                    <ul className="list-disc pl-4 text-[11px] text-[#6B7280]">
-                      {cancelQuote.rulesSummary.map((r, i) => (
-                        <li key={i}>{r}</li>
-                      ))}
-                    </ul>
-                  </div>
+                    <div className="flex justify-end gap-2">
+                      <Button asChild size="sm" variant="outline">
+                        <Link href="/buyer/payments">View Payment History</Link>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          setCancelTarget(null);
+                          setCancelSubmitted(null);
+                        }}
+                      >
+                        Done
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-serif text-xl font-bold text-[#1B4332]">
+                        Request Cancellation ({cancelTarget.bookingCode})
+                      </h3>
+                      <Badge variant="earth">DEMO POLICY</Badge>
+                    </div>
+
+                    {(() => {
+                      const p = paymentsByBookingId[cancelTarget._id];
+                      const paid =
+                        (cancelTarget as { paymentStatus?: string })
+                          .paymentStatus === "paid" || p?.status === "SUCCESS";
+                      return (
+                        <div className="rounded-2xl bg-[#FAF8F2] border border-[#E6DFD1] p-3.5 text-xs space-y-1.5">
+                          <div className="flex justify-between">
+                            <span className="text-[#6B7280]">Payment Status:</span>
+                            <span className="font-semibold text-[#1B4332]">
+                              {paid ? "Paid" : "Unpaid"}
+                            </span>
+                          </div>
+                          {cancelQuote && (
+                            <>
+                              <p className="font-semibold text-[#1B4332]">
+                                Refund Status:{" "}
+                                {paid
+                                  ? `Eligible for ${formatCurrency(
+                                      cancelQuote.refundAmount
+                                    )} (${cancelQuote.refundPercentage}%)`
+                                  : "No Refund Required (Unpaid)"}
+                              </p>
+                              <p className="text-[#6B7280]">
+                                {cancelQuote.tierLabel}
+                              </p>
+                              <ul className="list-disc pl-4 text-[11px] text-[#6B7280]">
+                                {cancelQuote.rulesSummary.map((r, i) => (
+                                  <li key={i}>{r}</li>
+                                ))}
+                              </ul>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    <div className="space-y-2 text-xs">
+                      <label className="block font-medium text-[#1F2937]">
+                        Cancellation Reason
+                      </label>
+                      <select
+                        value={cancelReason}
+                        onChange={(e) => setCancelReason(e.target.value)}
+                        className="w-full h-9 rounded-lg border border-[#D8D0C0] bg-white px-2.5"
+                      >
+                        <option value="Change of travel plans">
+                          Change of travel plans
+                        </option>
+                        <option value="Health or family emergency">
+                          Health or family emergency
+                        </option>
+                        <option value="Weather or transport issue">
+                          Weather or transport issue
+                        </option>
+                        <option value="Booked another farm">
+                          Booked another farm
+                        </option>
+                      </select>
+                      <textarea
+                        rows={2}
+                        value={cancelComments}
+                        onChange={(e) => setCancelComments(e.target.value)}
+                        placeholder="Optional comments for admin review..."
+                        className="w-full rounded-lg border border-[#D8D0C0] p-2.5"
+                      />
+                    </div>
+
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setCancelTarget(null)}
+                      >
+                        Keep Booking
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={busyId === cancelTarget._id}
+                        onClick={handleSubmitCancellation}
+                      >
+                        {busyId === cancelTarget._id ? (
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        ) : null}
+                        Confirm Request
+                      </Button>
+                    </div>
+                  </>
                 )}
-
-                <div className="space-y-2 text-xs">
-                  <label className="block font-medium text-[#1F2937]">
-                    Cancellation Reason
-                  </label>
-                  <select
-                    value={cancelReason}
-                    onChange={(e) => setCancelReason(e.target.value)}
-                    className="w-full h-9 rounded-lg border border-[#D8D0C0] bg-white px-2.5"
-                  >
-                    <option value="Change of travel plans">
-                      Change of travel plans
-                    </option>
-                    <option value="Health or family emergency">
-                      Health or family emergency
-                    </option>
-                    <option value="Weather or transport issue">
-                      Weather or transport issue
-                    </option>
-                    <option value="Booked another farm">
-                      Booked another farm
-                    </option>
-                  </select>
-                  <textarea
-                    rows={2}
-                    value={cancelComments}
-                    onChange={(e) => setCancelComments(e.target.value)}
-                    placeholder="Optional comments for admin review..."
-                    className="w-full rounded-lg border border-[#D8D0C0] p-2.5"
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setCancelTarget(null)}
-                  >
-                    Keep Booking
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={busyId === cancelTarget._id}
-                    onClick={handleSubmitCancellation}
-                  >
-                    Confirm Request
-                  </Button>
-                </div>
               </div>
             </div>
           )}

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { CreditCard, Download, ArrowRight } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
@@ -29,10 +30,17 @@ const STATUS_FILTERS: Array<"ALL" | DemoPaymentStatus> = [
 
 function BuyerPaymentsContent() {
   const { toast } = useToast();
+  const searchParams = useSearchParams();
+  const initialFilter = searchParams.get("filter") as
+    | "ALL"
+    | DemoPaymentStatus
+    | null;
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [statusFilter, setStatusFilter] = useState<"ALL" | DemoPaymentStatus>(
-    "ALL"
+    initialFilter && STATUS_FILTERS.includes(initialFilter)
+      ? initialFilter
+      : "ALL"
   );
   const [selected, setSelected] = useState<PaymentRecord | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -282,7 +290,9 @@ function BuyerPaymentsContent() {
 export default function BuyerPaymentsPage() {
   return (
     <ProtectedRoute allowedRoles={["tourist"]}>
-      <BuyerPaymentsContent />
+      <Suspense fallback={<DashboardSkeleton />}>
+        <BuyerPaymentsContent />
+      </Suspense>
     </ProtectedRoute>
   );
 }

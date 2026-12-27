@@ -655,11 +655,13 @@ function UnifiedApplicationsContent() {
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {Array.isArray(selectedDetails.cultivatedCrops) &&
-                          selectedDetails.cultivatedCrops.map((c: string) => (
-                            <Badge key={c} variant="cream">
-                              {c}
-                            </Badge>
-                          ))}
+                          selectedDetails.cultivatedCrops.map(
+                            (c: string, index: number) => (
+                              <Badge key={`${c}-${index}`} variant="cream">
+                                {c}
+                              </Badge>
+                            )
+                          )}
                       </div>
                     </div>
 

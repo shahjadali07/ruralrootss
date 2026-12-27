@@ -58,6 +58,19 @@ const createBookingSchema = z.object({
     .int("Visitors must be a whole number")
     .min(1, "At least 1 visitor is required"),
   notes: z.string().trim().max(400).optional().default(""),
+  stayId: z
+    .string()
+    .regex(/^[0-9a-fA-F]{24}$/, "Invalid stay ID")
+    .optional(),
+  nights: z.coerce.number().int().min(1).max(60).optional(),
+  checkOutDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  experienceIds: z
+    .array(z.string().regex(/^[0-9a-fA-F]{24}$/))
+    .optional()
+    .default([]),
 });
 
 const updateBookingStatusSchema = z.object({

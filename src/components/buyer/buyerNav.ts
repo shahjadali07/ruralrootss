@@ -7,6 +7,7 @@ import {
   Package,
   CalendarCheck,
   CreditCard,
+  RotateCcw,
   Heart,
   SlidersHorizontal,
 } from "lucide-react";
@@ -38,6 +39,11 @@ export const BUYER_NAV_ITEMS: SidebarNavItem[] = [
     label: "Payment History",
     href: "/buyer/payments",
     icon: CreditCard,
+  },
+  {
+    label: "Refund Status",
+    href: "/buyer/payments?filter=REFUNDED",
+    icon: RotateCcw,
   },
   {
     label: "Buyer Profile",

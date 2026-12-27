@@ -12,6 +12,8 @@ const {
 
 const router = express.Router();
 
+router.get("/public", stayController.getPublicStays);
+
 router.get(
   "/my-stays",
   protect,

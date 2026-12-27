@@ -1,8 +1,10 @@
 import {
   LayoutDashboard,
   ShieldCheck,
+  UserPlus,
   Users,
   Sprout,
+  BedDouble,
   Wheat,
   CalendarCheck,
   CreditCard,
@@ -21,9 +23,19 @@ export const ADMIN_NAV_ITEMS: SidebarNavItem[] = [
     exact: true,
   },
   {
+    label: "Registration Management",
+    href: "/admin/registrations",
+    icon: UserPlus,
+  },
+  {
     label: "Farm & Business Verification",
     href: "/admin/applications",
     icon: ShieldCheck,
+  },
+  {
+    label: "Farm Stays",
+    href: "/admin/stays",
+    icon: BedDouble,
   },
   {
     label: "Farmer KYC",

@@ -1,4 +1,5 @@
 import { ApiClientError } from "./authApi";
+import { RuralExperienceRecord } from "./experienceApi";
 
 export type FarmerVerificationStatus =
   | "Pending"
@@ -15,11 +16,17 @@ export type FarmApprovalStatus =
   | "Inactive";
 
 export interface AdminOverviewStats {
+  totalUsers: number;
   totalFarmers: number;
   totalTourists: number;
+  totalServiceProviders: number;
   totalFarms: number;
   pendingFarmerVerifications: number;
   pendingFarmApprovals: number;
+  pendingServiceProviders: number;
+  pendingArtisanBusinesses: number;
+  pendingServices: number;
+  pendingApprovals: number;
   totalBookings: number;
   completedBookings: number;
   totalRevenue: number;
@@ -40,6 +47,7 @@ export interface AdminDashboardResponse {
   pendingVerificationRequests: AdminFarmerVerificationRecord[];
   recentFarms: AdminFarmRecord[];
   recentBookings: AdminBookingRecord[];
+  recentActivities: AdminActivityLogRecord[];
   charts: {
     monthlyRegistrations: Array<{
       month: string;
@@ -111,6 +119,41 @@ export interface AdminFarmRecord {
     email?: string;
     district?: string;
     state?: string;
+  };
+}
+
+export interface AdminStayRecord {
+  _id: string;
+  stayName: string;
+  stayType: string;
+  description: string;
+  totalRooms: number;
+  maxGuests: number;
+  pricePerNight: number;
+  amenities: string[];
+  checkInTime: string;
+  checkOutTime: string;
+  images: string[];
+  experiences?: RuralExperienceRecord[];
+  isAvailable: boolean;
+  isFeatured?: boolean;
+  verificationStatus: "Pending" | "Approved" | "Rejected" | "Suspended";
+  rejectionReason?: string;
+  reviewedAt?: string | null;
+  createdAt: string;
+  farmId?: {
+    _id: string;
+    farmName: string;
+    verificationStatus?: string;
+    location?: { state?: string; district?: string; village?: string };
+  };
+  farmerId?: {
+    _id: string;
+    fullName: string;
+    email?: string;
+    mobileNumber?: string;
+    state?: string;
+    district?: string;
   };
 }
 
@@ -301,6 +344,57 @@ export const adminApi = {
   deactivateFarm: (id: string) =>
     adminFetch<{ success: boolean; message: string }>(
       `/api/admin/farms/${id}/deactivate`,
+      { method: "PATCH" }
+    ),
+
+  getAllStays: (params?: {
+    status?: string;
+    search?: string;
+    page?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== "all")
+      qs.set("status", params.status);
+    if (params?.search) qs.set("search", params.search);
+    if (params?.page) qs.set("page", String(params.page));
+    const q = qs.toString();
+    return adminFetch<{
+      success: boolean;
+      stays: AdminStayRecord[];
+      pagination: { total: number; page: number; pages: number };
+    }>(`/api/admin/stays${q ? `?${q}` : ""}`);
+  },
+
+  approveStay: (id: string) =>
+    adminFetch<{ success: boolean; message: string }>(
+      `/api/admin/stays/${id}/approve`,
+      { method: "PATCH" }
+    ),
+
+  rejectStay: (id: string, rejectionReason: string) =>
+    adminFetch<{ success: boolean; message: string }>(
+      `/api/admin/stays/${id}/reject`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ rejectionReason }),
+      }
+    ),
+
+  suspendStay: (id: string) =>
+    adminFetch<{ success: boolean; message: string }>(
+      `/api/admin/stays/${id}/suspend`,
+      { method: "PATCH" }
+    ),
+
+  reactivateStay: (id: string) =>
+    adminFetch<{ success: boolean; message: string }>(
+      `/api/admin/stays/${id}/reactivate`,
+      { method: "PATCH" }
+    ),
+
+  toggleStayFeatured: (id: string) =>
+    adminFetch<{ success: boolean; message: string }>(
+      `/api/admin/stays/${id}/toggle-featured`,
       { method: "PATCH" }
     ),
 

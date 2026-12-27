@@ -2,6 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -29,6 +30,7 @@ import {
   paymentApi,
   PaymentRecord,
 } from "@/lib/api/paymentApi";
+import { useBookingStore } from "@/store/useBookingStore";
 import { formatCurrency } from "@/lib/utils";
 
 const PAYMENT_METHODS: Array<{
@@ -65,6 +67,9 @@ const PAYMENT_METHODS: Array<{
 
 function CheckoutContent({ bookingId }: { bookingId: string }) {
   const { toast } = useToast();
+  const searchParams = useSearchParams();
+  const isDemoSlugBooking = bookingId.startsWith("demo-");
+  const { addDemoPayment } = useBookingStore();
 
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState<BookingRecord | null>(null);
@@ -76,6 +81,37 @@ function CheckoutContent({ bookingId }: { bookingId: string }) {
 
   useEffect(() => {
     let active = true;
+    if (isDemoSlugBooking) {
+      const code = bookingId.replace(/^demo-/, "");
+      const farmName = searchParams.get("farm") || "RuralRoots Farm Stay";
+      const amount = Number(searchParams.get("amount") || 0);
+      const checkIn =
+        searchParams.get("checkIn") || new Date().toISOString().slice(0, 10);
+      const guests = Number(searchParams.get("guests") || 2);
+      setBooking({
+        _id: bookingId,
+        bookingCode: code,
+        bookingDate: checkIn,
+        timeSlot: "Full Day Stay",
+        visitors: guests,
+        pricePerVisitor: guests > 0 ? Math.round(amount / guests) : amount,
+        totalAmount: amount,
+        status: "pending",
+        notes: "",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        customer: "demo-user",
+        farmer: "demo-farmer",
+        availability: "demo-avail",
+        farm: {
+          _id: bookingId,
+          farmName,
+        },
+      });
+      setLoading(false);
+      return;
+    }
+
     bookingApi
       .getBookingById(bookingId)
       .then((res) => {
@@ -95,7 +131,7 @@ function CheckoutContent({ bookingId }: { bookingId: string }) {
     return () => {
       active = false;
     };
-  }, [bookingId, toast]);
+  }, [bookingId, isDemoSlugBooking, searchParams, toast]);
 
   const handleSimulateOutcome = async (
     outcome: "SUCCESS" | "FAILED" | "CANCELLED"
@@ -111,6 +147,77 @@ function CheckoutContent({ bookingId }: { bookingId: string }) {
     );
 
     try {
+      if (isDemoSlugBooking) {
+        await new Promise((r) => setTimeout(r, 700));
+        const payRef = `PAY-DEMO-${Math.random()
+          .toString(36)
+          .slice(2, 8)
+          .toUpperCase()}`;
+        const farmName =
+          typeof booking.farm === "object"
+            ? booking.farm.farmName
+            : "RuralRoots Farm Stay";
+        if (outcome === "SUCCESS") {
+          addDemoPayment({
+            paymentReference: payRef,
+            bookingCode: booking.bookingCode,
+            farmTitle: farmName,
+            amount: booking.totalAmount,
+            paymentMethod: selectedMethod,
+          });
+        }
+        const simulatedPayment: PaymentRecord = {
+          _id: `demo-pay-${Date.now()}`,
+          paymentReference: payRef,
+          receiptNumber: outcome === "SUCCESS" ? `RCPT-${booking.bookingCode}` : "",
+          amount: booking.totalAmount,
+          currency: "INR",
+          paymentMethod: selectedMethod,
+          status: outcome,
+          transactionType: "DEMO_PAYMENT",
+          isDemo: true,
+          failureReason:
+            outcome === "FAILED"
+              ? "Simulated bank decline in Demo Mode"
+              : outcome === "CANCELLED"
+                ? "Checkout cancelled by user"
+                : "",
+          paidAt: outcome === "SUCCESS" ? new Date().toISOString() : null,
+          refundedAt: null,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          userId: "demo-user",
+          bookingId: booking,
+          farmId:
+            typeof booking.farm === "object"
+              ? booking.farm
+              : { _id: booking._id, farmName: "RuralRoots Farm Stay" },
+        };
+        setResultPayment(simulatedPayment);
+        if (outcome === "SUCCESS") {
+          setBooking((prev) => (prev ? { ...prev, status: "confirmed" } : prev));
+        }
+        toast({
+          title:
+            outcome === "SUCCESS"
+              ? "Demo Payment Successful"
+              : outcome === "FAILED"
+              ? "Demo Payment Failed"
+              : "Demo Payment Cancelled",
+          description:
+            outcome === "SUCCESS"
+              ? "Booking confirmed in Demo Mode."
+              : "No simulated payment was charged.",
+          variant:
+            outcome === "SUCCESS"
+              ? "success"
+              : outcome === "FAILED"
+              ? "error"
+              : "info",
+        });
+        return;
+      }
+
       const created = await paymentApi.createPayment({
         bookingId: booking._id,
         paymentMethod: selectedMethod,
@@ -193,8 +300,6 @@ function CheckoutContent({ bookingId }: { bookingId: string }) {
   const farmObj = typeof booking.farm === "object" ? booking.farm : null;
   const farmName = farmObj?.farmName || "Verified RuralRoots Farm";
   const farmImg = farmObj?.farmImages?.[0] || "/images/farm-coorg.jpg";
-  const baseCharges = booking.pricePerVisitor * booking.visitors;
-  const taxesOrDiff = Math.max(0, Number((booking.totalAmount - baseCharges).toFixed(2)));
 
   return (
     <div className="min-h-screen bg-[#F8F5EC] pt-28 pb-20 px-4 sm:px-6 lg:px-8">
@@ -249,17 +354,46 @@ function CheckoutContent({ bookingId }: { bookingId: string }) {
                     Simulated Amount Paid: {formatCurrency(resultPayment.amount)}
                   </p>
                 </div>
+
+                {booking.selectedExperiences &&
+                  booking.selectedExperiences.length > 0 && (
+                    <div className="mx-auto max-w-md rounded-2xl border border-[#E6DFD1] bg-[#FAF8F2] p-4 text-left space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#1B4332]">
+                        Added Farm Experiences
+                      </p>
+                      <div className="space-y-1.5 text-xs">
+                        {booking.selectedExperiences.map((exp, idx) => (
+                          <div
+                            key={exp.experienceId || `${exp.experienceName}-${idx}`}
+                            className="flex items-center justify-between gap-2 text-[#1F2937]"
+                          >
+                            <span>
+                              {idx + 1}. {exp.experienceName}
+                            </span>
+                            <span className="font-semibold text-[#1B4332] shrink-0">
+                              {exp.isFree
+                                ? "Free"
+                                : formatCurrency(exp.totalExperiencePrice)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <Button asChild>
-                    <a
-                      href={paymentApi.getReceiptUrl(resultPayment._id)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <Download className="h-4 w-4 mr-1.5" />
-                      Download PDF Receipt
-                    </a>
-                  </Button>
+                  {!isDemoSlugBooking && (
+                    <Button asChild>
+                      <a
+                        href={paymentApi.getReceiptUrl(resultPayment._id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Download className="h-4 w-4 mr-1.5" />
+                        Download PDF Receipt
+                      </a>
+                    </Button>
+                  )}
                   <Button asChild variant="outline">
                     <Link href="/buyer/bookings">View My Bookings</Link>
                   </Button>
@@ -447,19 +581,33 @@ function CheckoutContent({ bookingId }: { bookingId: string }) {
               </div>
 
               <div className="space-y-1.5 text-xs">
-                <div className="flex justify-between text-[#4B5563]">
-                  <span>
-                    Farm Activity &amp; Visit Charges (₹{booking.pricePerVisitor} ×{" "}
-                    {booking.visitors})
-                  </span>
-                  <span>{formatCurrency(baseCharges)}</span>
-                </div>
-                {taxesOrDiff > 0 && (
-                  <div className="flex justify-between text-[#4B5563]">
-                    <span>Applicable Taxes &amp; Fees</span>
-                    <span>{formatCurrency(taxesOrDiff)}</span>
-                  </div>
-                )}
+                {booking.selectedExperiences &&
+                  booking.selectedExperiences.length > 0 && (
+                    <div className="space-y-1.5 pb-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A47148]">
+                        Added Farm Experiences
+                      </p>
+                      {booking.selectedExperiences.map((exp, idx) => (
+                        <div
+                          key={exp.experienceId || `${exp.experienceName}-${idx}`}
+                          className="flex items-center justify-between gap-2 text-[#4B5563]"
+                        >
+                          <span>
+                            {idx + 1}. {exp.experienceName}
+                            {!exp.isFree &&
+                              ` (${formatCurrency(exp.pricePerPerson)} × ${
+                                booking.visitors
+                              })`}
+                          </span>
+                          <span className="font-semibold text-[#1B4332] shrink-0">
+                            {exp.isFree
+                              ? "Free"
+                              : formatCurrency(exp.totalExperiencePrice)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 <div className="flex justify-between text-base font-bold text-[#1B4332] pt-2 border-t border-[#F3EFE4]">
                   <span>Total Payable (Demo)</span>
                   <span>{formatCurrency(booking.totalAmount)}</span>
@@ -473,12 +621,12 @@ function CheckoutContent({ bookingId }: { bookingId: string }) {
   );
 }
 
-async function CheckoutLoader({
+function CheckoutLoader({
   params,
 }: {
   params: Promise<{ bookingId: string }>;
 }) {
-  const { bookingId } = await params;
+  const { bookingId } = React.use(params);
   return (
     <ProtectedRoute allowedRoles={["tourist"]}>
       <CheckoutContent bookingId={bookingId} />

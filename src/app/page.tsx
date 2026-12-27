@@ -150,8 +150,8 @@ export default function HomePage() {
             variant="outline"
             className="group rounded-full px-8 transition-all duration-300 hover:bg-[#1B4332] hover:text-white hover:shadow-lg"
           >
-            <Link href="/popular-farm-stays">
-              <span>See More Popular Farm Stays</span>
+            <Link href="/farms">
+              <span>Explore All Farm Stays</span>
               <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
             </Link>
           </Button>

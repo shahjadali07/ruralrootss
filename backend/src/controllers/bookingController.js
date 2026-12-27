@@ -3,6 +3,8 @@ const mongoose = require("mongoose");
 const { Availability } = require("../models/Availability");
 const { Booking } = require("../models/Booking");
 const { Farm } = require("../models/Farm");
+const { Stay } = require("../models/Stay");
+const { RuralExperience } = require("../models/RuralExperience");
 const { FarmerProfile } = require("../models/FarmerProfile");
 const { notifyUser } = require("../services/notificationService");
 const asyncHandler = require("../utils/asyncHandler");
@@ -83,7 +85,17 @@ async function releaseSlotCapacity(availabilityId, timeSlot, visitors) {
 
 // POST /api/bookings (Customer / Tourist)
 const createBooking = asyncHandler(async (req, res) => {
-  const { farmId, bookingDate, timeSlot, visitors, notes } = req.validatedBody;
+  const {
+    farmId,
+    bookingDate,
+    timeSlot,
+    visitors,
+    notes,
+    stayId,
+    nights,
+    checkOutDate,
+    experienceIds = [],
+  } = req.validatedBody;
 
   const farm = await Farm.findById(farmId);
   if (!farm || farm.verificationStatus !== "Approved") {
@@ -124,9 +136,74 @@ const createBooking = asyncHandler(async (req, res) => {
     });
   }
 
+  // Prevent duplicate confirmed booking by the same tourist for the same farm, date & slot
+  const duplicateBooking = await Booking.findOne({
+    customer: req.user._id,
+    farm: farm._id,
+    bookingDate,
+    timeSlot,
+    status: "confirmed",
+  }).lean();
+
+  if (duplicateBooking) {
+    return res.status(409).json({
+      success: false,
+      message:
+        "You already have a confirmed booking for this farm, date, and time slot.",
+    });
+  }
+
   // Strictly compute price on backend
-  const pricePerVisitor = availability.pricePerVisitor;
-  const totalAmount = Number((pricePerVisitor * visitors).toFixed(2));
+  let pricePerVisitor = availability.pricePerVisitor;
+  let totalAmount = Number((pricePerVisitor * visitors).toFixed(2));
+  let selectedActivities = [];
+  let selectedExperiences = [];
+
+  if (stayId) {
+    const stayDoc = await Stay.findById(stayId).lean();
+    if (!stayDoc || stayDoc.farmId.toString() !== farm._id.toString()) {
+      return res.status(404).json({
+        success: false,
+        message: "Selected Farm Stay not found for this farm.",
+      });
+    }
+    const stayNights = Math.max(1, Number(nights || 1));
+    const staySubtotal = stayDoc.pricePerNight * stayNights;
+    const communityFee = Math.round(staySubtotal * 0.05);
+
+    let experienceTotal = 0;
+    if (Array.isArray(experienceIds) && experienceIds.length > 0) {
+      const allowedSet = new Set(
+        (stayDoc.experiences || []).map((id) => id.toString())
+      );
+      const validIds = experienceIds.filter((id) =>
+        allowedSet.has(id.toString())
+      );
+      if (validIds.length > 0) {
+        const expDocs = await RuralExperience.find({
+          _id: { $in: validIds },
+        }).lean();
+        for (const exp of expDocs) {
+          selectedActivities.push(exp.experienceName);
+          const unitPrice = exp.isFree ? 0 : Number(exp.pricePerPerson || 0);
+          const expTotal = Number((unitPrice * visitors).toFixed(2));
+          experienceTotal += expTotal;
+          selectedExperiences.push({
+            experienceId: exp._id,
+            experienceName: exp.experienceName,
+            isFree: Boolean(exp.isFree),
+            pricePerPerson: unitPrice,
+            totalExperiencePrice: expTotal,
+          });
+        }
+      }
+    }
+
+    pricePerVisitor = stayDoc.pricePerNight;
+    totalAmount = Number(
+      (staySubtotal + experienceTotal + communityFee).toFixed(2)
+    );
+  }
 
   const booking = await Booking.create({
     bookingCode: generateBookingCode(),
@@ -135,10 +212,13 @@ const createBooking = asyncHandler(async (req, res) => {
     farm: farm._id,
     availability: availability._id,
     bookingDate,
+    checkOutDate: checkOutDate || "",
     timeSlot,
     visitors,
     pricePerVisitor,
     totalAmount,
+    selectedActivities,
+    selectedExperiences,
     status: "pending",
     notes: notes || "",
   });

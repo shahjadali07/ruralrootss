@@ -30,7 +30,8 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
 import { bookingApi, BookingStatus } from "@/lib/api/bookingApi";
-import { farmerApi } from "@/lib/api/farmerApi";
+import { farmerApi, FarmerProfileRecord } from "@/lib/api/farmerApi";
+import { FarmerVerificationCard } from "@/components/farmer/FarmerVerificationCard";
 import { dashboardApi, FarmerDashboardData } from "@/lib/api/dashboardApi";
 import {
   FarmerEarningsOverview,
@@ -48,6 +49,7 @@ function FarmerDashboardContent() {
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<FarmerDashboardData | null>(null);
+  const [profile, setProfile] = useState<FarmerProfileRecord | null>(null);
   const [earnings, setEarnings] = useState<FarmerEarningsOverview | null>(
     null
   );
@@ -57,12 +59,14 @@ function FarmerDashboardContent() {
   const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
-    const [res, earnRes, cancelRes] = await Promise.all([
+    const [res, profRes, earnRes, cancelRes] = await Promise.all([
       dashboardApi.getFarmerDashboard(),
+      farmerApi.getProfile().catch(() => null),
       paymentApi.getFarmerEarnings().catch(() => null),
       lifecycleApi.getCancellationHistory().catch(() => ({ history: [] })),
     ]);
     setData(res);
+    setProfile(profRes?.profile || null);
     if (earnRes?.earnings) setEarnings(earnRes.earnings);
     setCancellations(cancelRes.history || []);
   }, []);
@@ -71,12 +75,14 @@ function FarmerDashboardContent() {
     let active = true;
     Promise.all([
       dashboardApi.getFarmerDashboard(),
+      farmerApi.getProfile().catch(() => null),
       paymentApi.getFarmerEarnings().catch(() => null),
       lifecycleApi.getCancellationHistory().catch(() => ({ history: [] })),
     ])
-      .then(([res, earnRes, cancelRes]) => {
+      .then(([res, profRes, earnRes, cancelRes]) => {
         if (!active) return;
         setData(res);
+        setProfile(profRes?.profile || null);
         if (earnRes?.earnings) setEarnings(earnRes.earnings);
         setCancellations(cancelRes.history || []);
       })
@@ -177,12 +183,23 @@ function FarmerDashboardContent() {
               Calendar
             </Link>
           </Button>
-          <Button asChild size="sm">
-            <Link href="/farmer/farms/add">
+          {profile?.verificationStatus === "Verified" ? (
+            <Button asChild size="sm">
+              <Link href="/farmer/farms/add">
+                <PlusCircle className="h-4 w-4 mr-1.5" />
+                Add New Farm
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              disabled
+              title="Complete and verify your profile before adding a farm"
+            >
               <PlusCircle className="h-4 w-4 mr-1.5" />
               Add New Farm
-            </Link>
-          </Button>
+            </Button>
+          )}
         </div>
       }
     >
@@ -190,6 +207,7 @@ function FarmerDashboardContent() {
         <DashboardSkeleton />
       ) : (
         <div className="space-y-8">
+          <FarmerVerificationCard profile={profile} />
           {/* KPI Stats */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatsCard

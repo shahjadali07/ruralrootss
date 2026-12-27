@@ -15,7 +15,8 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
 import { ApiClientError } from "@/lib/api/authApi";
-import { farmerApi, LandAreaUnit } from "@/lib/api/farmerApi";
+import { farmerApi, FarmerProfileRecord, LandAreaUnit } from "@/lib/api/farmerApi";
+import { FarmerVerificationCard } from "@/components/farmer/FarmerVerificationCard";
 import {
   BUSINESS_CATEGORY_OPTIONS,
   BusinessCategoryOption,
@@ -187,7 +188,8 @@ function AddFarmFormContent() {
   const { user } = useAuth();
   const { toast } = useToast();
 
-  const [loading, setLoading] = useState(Boolean(editId));
+  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<FarmerProfileRecord | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [selectedCategory, setSelectedCategory] =
     useState<BusinessCategoryOption>("Agricultural Farm");
@@ -224,8 +226,24 @@ function AddFarmFormContent() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (!editId) return;
     let active = true;
+    if (!editId) {
+      farmerApi
+        .getProfile()
+        .then((res) => {
+          if (active) setProfile(res.profile || null);
+        })
+        .catch(() => {
+          if (active) setProfile(null);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
     farmerApi
       .getFarmById(editId)
       .then((res) => {
@@ -370,6 +388,35 @@ function AddFarmFormContent() {
     >
       {loading ? (
         <DashboardSkeleton />
+      ) : !editId && profile?.verificationStatus !== "Verified" ? (
+        <div className="max-w-3xl space-y-6">
+          <FarmerVerificationCard profile={profile} showActionLink={false} />
+          <div className="rounded-2xl border border-[#1B4332]/10 bg-white p-6 space-y-4 shadow-xs">
+            <h2 className="font-heading text-lg font-bold text-[#1F2933]">
+              Admin Verification Required
+            </h2>
+            <p className="text-sm text-[#52606D] leading-relaxed">
+              {profile?.verificationStatus === "Rejected"
+                ? "Your farmer profile verification was rejected. Please review the rejection reason, update your profile details, and resubmit for admin approval before registering a farm."
+                : !profile || !profile.profileCompleted
+                ? "Please complete your farmer/host profile first. Once submitted, an administrator will review and verify your profile before farm registration is enabled."
+                : "Your profile is currently awaiting admin verification. You will be able to register your farm once your profile has been approved."}
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Button asChild size="sm">
+                <Link href="/farmer/profile">
+                  View Profile Verification Status
+                </Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/dashboard/farmer">
+                  <ArrowLeft className="h-4 w-4 mr-1.5" />
+                  Back to Dashboard
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="space-y-6">
           {!editId && (

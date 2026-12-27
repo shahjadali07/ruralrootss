@@ -2,6 +2,8 @@ const mongoose = require("mongoose");
 const { FarmerProfile } = require("../models/FarmerProfile");
 const { Farm } = require("../models/Farm");
 const { Stay } = require("../models/Stay");
+const { RuralExperience } = require("../models/RuralExperience");
+const { Availability } = require("../models/Availability");
 const { Booking } = require("../models/Booking");
 const {
   FOLDERS,
@@ -20,6 +22,58 @@ async function requireFarmerProfile(userId) {
     );
   }
   return profile;
+}
+
+async function validateHostExperiences(profileId, rawExperienceIds) {
+  const completeCount = await RuralExperience.countDocuments({
+    farmerId: profileId,
+    isComplete: true,
+  });
+
+  if (completeCount < 2) {
+    throw new ApiError(
+      403,
+      "To register a Farm Stay, you must first create at least two rural experiences. These experiences help tourists understand what they can explore and enjoy during their stay."
+    );
+  }
+
+  const uniqueIds = Array.from(
+    new Set(
+      (Array.isArray(rawExperienceIds) ? rawExperienceIds : [])
+        .map((id) => String(id).trim())
+        .filter(Boolean)
+    )
+  );
+
+  if (uniqueIds.length < 2) {
+    throw new ApiError(
+      400,
+      "Please select at least two distinct rural experiences for this Farm Stay."
+    );
+  }
+
+  for (const id of uniqueIds) {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      throw new ApiError(400, `Invalid experience identifier: ${id}`);
+    }
+  }
+
+  const ownedExperiences = await RuralExperience.find({
+    _id: { $in: uniqueIds },
+    farmerId: profileId,
+    isComplete: true,
+  })
+    .select("_id")
+    .lean();
+
+  if (ownedExperiences.length !== uniqueIds.length) {
+    throw new ApiError(
+      403,
+      "All selected rural experiences must be complete and belong to your host account."
+    );
+  }
+
+  return uniqueIds;
 }
 
 const createStay = asyncHandler(async (req, res) => {
@@ -42,6 +96,11 @@ const createStay = asyncHandler(async (req, res) => {
     );
   }
 
+  const validExperienceIds = await validateHostExperiences(
+    profile._id,
+    data.experiences || []
+  );
+
   const images = Array.isArray(req.files)
     ? await Promise.all(
         req.files.map((file) =>
@@ -63,17 +122,55 @@ const createStay = asyncHandler(async (req, res) => {
     checkInTime: data.checkInTime || "12:00 PM",
     checkOutTime: data.checkOutTime || "11:00 AM",
     images,
+    experiences: validExperienceIds,
     isAvailable: data.isAvailable !== undefined ? data.isAvailable : true,
+    verificationStatus: "Pending",
+    rejectionReason: "",
+    reviewedBy: null,
+    reviewedAt: null,
   });
 
-  const populated = await Stay.findById(stay._id).populate(
-    "farmId",
-    "farmName location verificationStatus"
-  );
+  // Automatically open default 14-day availability if the farm has no upcoming dates yet
+  const today = new Date();
+  const todayYmd = today.toISOString().slice(0, 10);
+  const existingUpcoming = await Availability.countDocuments({
+    farm: farm._id,
+    date: { $gte: todayYmd },
+  });
+  if (existingUpcoming === 0) {
+    const slotLabel = `Stay Check-in (${data.checkInTime || "12:00 PM"})`;
+    const docs = [];
+    for (let i = 0; i < 14; i += 1) {
+      const dt = new Date(today.getTime() + i * 86400000);
+      const ymd = dt.toISOString().slice(0, 10);
+      docs.push({
+        farm: farm._id,
+        farmer: profile._id,
+        date: ymd,
+        timeSlots: [
+          {
+            slotLabel,
+            maxCapacity: data.maxGuests,
+            bookedVisitors: 0,
+            isSlotAvailable: true,
+          },
+        ],
+        maximumCapacity: data.maxGuests,
+        bookedVisitors: 0,
+        pricePerVisitor: data.pricePerNight,
+        isAvailable: true,
+      });
+    }
+    await Availability.insertMany(docs, { ordered: false }).catch(() => {});
+  }
+
+  const populated = await Stay.findById(stay._id)
+    .populate("farmId", "farmName location verificationStatus")
+    .populate("experiences");
 
   res.status(201).json({
     success: true,
-    message: "Farm stay created successfully.",
+    message: "Farm stay submitted for admin verification.",
     stay: populated.toJSON(),
   });
 });
@@ -84,6 +181,7 @@ const getMyStays = asyncHandler(async (req, res) => {
   const [stays, bookings] = await Promise.all([
     Stay.find({ farmerId: profile._id })
       .populate("farmId", "farmName location verificationStatus")
+      .populate("experiences")
       .sort({ createdAt: -1 })
       .lean(),
     Booking.find({ farmer: profile._id })
@@ -153,15 +251,22 @@ const getStayById = asyncHandler(async (req, res) => {
   }
 
   const stay = await Stay.findById(id)
-    .populate("farmId", "farmName location verificationStatus")
-    .populate("farmerId", "fullName state district village");
+    .populate(
+      "farmId",
+      "farmName location verificationStatus farmingType cultivatedCrops experiences farmImages"
+    )
+    .populate("farmerId", "fullName state district village")
+    .populate("experiences");
 
   if (!stay) {
     throw new ApiError(404, "Farm stay not found.");
   }
 
+  const stayApproved =
+    !stay.verificationStatus || stay.verificationStatus === "Approved";
   const isPubliclyVisible =
     stay.isAvailable === true &&
+    stayApproved &&
     stay.farmId?.verificationStatus === "Approved";
 
   if (!isPubliclyVisible) {
@@ -232,6 +337,12 @@ const updateStay = asyncHandler(async (req, res) => {
   if (data.checkInTime !== undefined) stay.checkInTime = data.checkInTime;
   if (data.checkOutTime !== undefined) stay.checkOutTime = data.checkOutTime;
   if (data.isAvailable !== undefined) stay.isAvailable = data.isAvailable;
+  if (data.experiences !== undefined) {
+    stay.experiences = await validateHostExperiences(
+      profile._id,
+      data.experiences
+    );
+  }
 
   let removedImages = [];
   if (data.retainedImages !== undefined) {
@@ -249,15 +360,22 @@ const updateStay = asyncHandler(async (req, res) => {
     stay.images = [...stay.images, ...newImages].slice(0, 6);
   }
 
+  // Resubmitting a rejected Farm Stay returns it to Pending verification
+  if (stay.verificationStatus === "Rejected") {
+    stay.verificationStatus = "Pending";
+    stay.rejectionReason = "";
+    stay.reviewedBy = null;
+    stay.reviewedAt = null;
+  }
+
   await stay.save();
   if (removedImages.length > 0) {
     await deletePublicUrls(removedImages);
   }
 
-  const populated = await Stay.findById(stay._id).populate(
-    "farmId",
-    "farmName location verificationStatus"
-  );
+  const populated = await Stay.findById(stay._id)
+    .populate("farmId", "farmName location verificationStatus")
+    .populate("experiences");
 
   res.status(200).json({
     success: true,
@@ -346,13 +464,77 @@ const getPublicStaysByFarm = asyncHandler(async (req, res) => {
   const stays = await Stay.find({
     farmId,
     isAvailable: true,
+    $or: [
+      { verificationStatus: "Approved" },
+      { verificationStatus: { $exists: false } },
+    ],
   })
+    .populate("experiences")
     .sort({ pricePerNight: 1, createdAt: -1 })
     .lean();
 
   res.status(200).json({
     success: true,
     stays,
+  });
+});
+
+const getPublicStays = asyncHandler(async (req, res) => {
+  const { search = "", state = "", maxPrice, guests } = req.query;
+
+  const stayFilter = {
+    isAvailable: true,
+    $or: [
+      { verificationStatus: "Approved" },
+      { verificationStatus: { $exists: false } },
+    ],
+  };
+
+  if (maxPrice !== undefined && maxPrice !== "" && !Number.isNaN(Number(maxPrice))) {
+    stayFilter.pricePerNight = { $lte: Number(maxPrice) };
+  }
+  if (guests !== undefined && guests !== "" && !Number.isNaN(Number(guests)) && Number(guests) > 0) {
+    stayFilter.maxGuests = { $gte: Number(guests) };
+  }
+
+  const stays = await Stay.find(stayFilter)
+    .populate("farmId", "farmName location verificationStatus farmingType farmImages")
+    .populate("farmerId", "fullName")
+    .populate("experiences")
+    .sort({ isFeatured: -1, createdAt: -1 })
+    .lean();
+
+  const searchLower = String(search).trim().toLowerCase();
+  const stateLower = String(state).trim().toLowerCase();
+
+  const approvedStays = stays.filter((s) => {
+    if (!s.farmId || s.farmId.verificationStatus !== "Approved") return false;
+    if (stateLower && stateLower !== "all") {
+      const st = String(s.farmId.location?.state || "").toLowerCase();
+      if (!st.includes(stateLower)) return false;
+    }
+    if (searchLower) {
+      const hay = [
+        s.stayName,
+        s.stayType,
+        s.description,
+        s.farmId.farmName,
+        s.farmId.location?.state,
+        s.farmId.location?.district,
+        s.farmId.location?.village,
+        ...(s.amenities || []),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(searchLower)) return false;
+    }
+    return true;
+  });
+
+  res.status(200).json({
+    success: true,
+    stays: approvedStays,
   });
 });
 
@@ -364,4 +546,5 @@ module.exports = {
   deleteStay,
   toggleStayAvailability,
   getPublicStaysByFarm,
+  getPublicStays,
 };

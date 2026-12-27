@@ -3,18 +3,23 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, BedDouble, Check, Loader2 } from "lucide-react";
+import { ArrowLeft, BedDouble, Check, Loader2, Lock, Sparkles } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { FARMER_NAV_ITEMS } from "@/components/farmer/farmerNav";
 import { ImageUploadField } from "@/components/farmer/ImageUploadField";
 import { DashboardSkeleton } from "@/components/common/SkeletonCard";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
 import { ApiClientError } from "@/lib/api/authApi";
 import { farmerApi, FarmRecord } from "@/lib/api/farmerApi";
+import {
+  experienceApi,
+  RuralExperienceRecord,
+} from "@/lib/api/experienceApi";
 import {
   STAY_AMENITY_OPTIONS,
   STAY_TYPE_OPTIONS,
@@ -33,6 +38,12 @@ function AddStayFormContent() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [farms, setFarms] = useState<FarmRecord[]>([]);
+  const [hostExperiences, setHostExperiences] = useState<
+    RuralExperienceRecord[]
+  >([]);
+  const [completeExpCount, setCompleteExpCount] = useState(0);
+  const [canRegisterStay, setCanRegisterStay] = useState(false);
+  const [selectedExpIds, setSelectedExpIds] = useState<string[]>([]);
 
   const [stayName, setStayName] = useState("");
   const [farmId, setFarmId] = useState("");
@@ -57,12 +68,27 @@ function AddStayFormContent() {
 
     const loadInitial = async () => {
       try {
-        const farmsRes = await farmerApi.getMyFarms();
+        const [farmsRes, expRes] = await Promise.all([
+          farmerApi.getMyFarms(),
+          experienceApi.getMyExperiences().catch(() => ({
+            experiences: [] as RuralExperienceRecord[],
+            completeCount: 0,
+            canRegisterStay: false,
+          })),
+        ]);
         if (!active) return;
         const ownedFarms = farmsRes.farms || [];
         setFarms(ownedFarms);
+        setHostExperiences(expRes.experiences || []);
+        setCompleteExpCount(expRes.completeCount || 0);
+        setCanRegisterStay(Boolean(expRes.canRegisterStay));
         if (!editId && ownedFarms[0]) {
           setFarmId(ownedFarms[0]._id);
+        }
+        if (!editId && (expRes.experiences || []).length >= 2) {
+          setSelectedExpIds(
+            (expRes.experiences || []).slice(0, 2).map((ex) => ex._id)
+          );
         }
 
         if (editId) {
@@ -83,6 +109,11 @@ function AddStayFormContent() {
           setCheckOutTime(s.checkOutTime || "11:00 AM");
           setIsAvailable(Boolean(s.isAvailable));
           setExistingImages(s.images || []);
+          setSelectedExpIds(
+            (s.experiences || []).map((ex) =>
+              typeof ex === "object" ? ex._id : String(ex)
+            )
+          );
         }
       } catch (err) {
         if (!active) return;
@@ -135,8 +166,18 @@ function AddStayFormContent() {
     }
     if (!checkInTime.trim()) next.checkInTime = "Check-in time is required.";
     if (!checkOutTime.trim()) next.checkOutTime = "Check-out time is required.";
+    if (selectedExpIds.length < 2) {
+      next.experiences =
+        "Please select at least 2 rural experiences for this Farm Stay.";
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
+  };
+
+  const toggleExperience = (id: string) => {
+    setSelectedExpIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -155,6 +196,7 @@ function AddStayFormContent() {
     formData.append("checkInTime", checkInTime.trim());
     formData.append("checkOutTime", checkOutTime.trim());
     formData.append("isAvailable", String(isAvailable));
+    formData.append("experiences", JSON.stringify(selectedExpIds));
 
     if (editId) {
       formData.append("retainedImages", JSON.stringify(existingImages));
@@ -216,6 +258,41 @@ function AddStayFormContent() {
     >
       {loading ? (
         <DashboardSkeleton />
+      ) : !editId && !canRegisterStay ? (
+        <div className="rounded-3xl bg-white p-8 border border-amber-200 max-w-2xl space-y-4 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-800">
+              <Lock className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-serif text-xl font-bold text-[#1B4332]">
+                  Rural Experiences: {completeExpCount}/2
+                </h2>
+                <Badge variant="cream">Locked</Badge>
+              </div>
+              <p className="text-xs text-[#A47148] font-medium">
+                Minimum 2 rural experiences required before Farm Stay registration
+              </p>
+            </div>
+          </div>
+          <p className="text-sm text-[#52606D] leading-relaxed">
+            To register a Farm Stay, you must first create at least two rural
+            experiences. These experiences help tourists understand what they
+            can explore and enjoy during their stay.
+          </p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            <Button asChild>
+              <Link href="/farmer/experiences">
+                <Sparkles className="h-4 w-4 mr-1.5" />
+                Add Rural Experience
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/farmer/stays">Back to Manage Stays</Link>
+            </Button>
+          </div>
+        </div>
       ) : farms.length === 0 ? (
         <div className="rounded-3xl bg-white p-8 border border-[#1B4332]/10 text-center space-y-4">
           <h2 className="font-serif text-2xl font-bold text-[#1B4332]">
@@ -406,6 +483,60 @@ function AddStayFormContent() {
                 <p className="text-xs text-red-600 mt-1">
                   {errors.checkOutTime}
                 </p>
+              )}
+            </div>
+
+            <div className="sm:col-span-2 space-y-2.5 pt-2 border-t border-[#1B4332]/10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#A47148]">
+                  Rural Experiences * (Select at least 2 — {selectedExpIds.length} selected)
+                </label>
+                <Link
+                  href="/farmer/experiences"
+                  className="text-xs font-semibold text-[#1B4332] hover:underline"
+                >
+                  + Add New Rural Experience
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {hostExperiences.map((exp) => {
+                  const selected = selectedExpIds.includes(exp._id);
+                  return (
+                    <button
+                      key={exp._id}
+                      type="button"
+                      onClick={() => toggleExperience(exp._id)}
+                      className={cn(
+                        "flex items-start gap-2.5 rounded-2xl p-3 text-left text-xs border transition-colors cursor-pointer",
+                        selected
+                          ? "bg-[#D8F3DC]/60 border-[#52B788] text-[#1B4332]"
+                          : "bg-[#F8F5EC]/70 border-[#1B4332]/10 text-[#1F2937]"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+                          selected
+                            ? "bg-[#1B4332] border-[#1B4332] text-white"
+                            : "border-[#1B4332]/30 bg-white"
+                        )}
+                      >
+                        {selected && <Check className="h-3 w-3" />}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">
+                          {exp.experienceName}
+                        </p>
+                        <p className="text-[11px] opacity-75">
+                          {exp.category} · {exp.duration}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {errors.experiences && (
+                <p className="text-xs text-red-600">{errors.experiences}</p>
               )}
             </div>
 

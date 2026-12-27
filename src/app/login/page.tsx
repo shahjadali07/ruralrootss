@@ -204,10 +204,6 @@ export default function LoginPage() {
             transition={{ delay: 0.45, duration: 0.45 }}
             className="relative z-10 mt-8 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-4 space-y-1.5"
           >
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#52B788]">
-              <ShieldCheck className="h-4 w-4" />
-              <span>Protected by HTTP-Only JWT Sessions</span>
-            </div>
             <p className="text-xs text-[#D8F3DC]/85 leading-relaxed">
               You are automatically routed to your authorized role dashboard
               after signing in.

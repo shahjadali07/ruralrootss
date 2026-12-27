@@ -97,6 +97,21 @@ const bookingSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    selectedExperiences: {
+      type: [
+        {
+          experienceId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "RuralExperience",
+          },
+          experienceName: { type: String, trim: true },
+          isFree: { type: Boolean, default: false },
+          pricePerPerson: { type: Number, default: 0 },
+          totalExperiencePrice: { type: Number, default: 0 },
+        },
+      ],
+      default: [],
+    },
     specialRequests: {
       type: String,
       trim: true,

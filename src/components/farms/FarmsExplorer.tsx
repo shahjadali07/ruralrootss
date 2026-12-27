@@ -20,6 +20,7 @@ import { FarmStay } from "@/types";
 import { FarmCard } from "@/components/farms/FarmCard";
 import { ExploreFarmCard } from "@/components/explore/ExploreFarmCard";
 import { exploreApi, ExploreFarmItem } from "@/lib/api/exploreApi";
+import { stayApi, StayRecord } from "@/lib/api/stayApi";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -106,9 +107,13 @@ export function FarmsExplorer() {
   );
 
   const [query, setQuery] = useState(initialLocation);
+  const [propertyCategory, setPropertyCategory] = useState<
+    "all" | "stays" | "farms"
+  >("all");
   const [selectedLocation, setSelectedLocation] = useState("All");
   const [minGuests, setMinGuests] = useState(initialGuests);
-  const [maxPrice, setMaxPrice] = useState(5000);
+  const [maxPrice, setMaxPrice] = useState(99000);
+  const [priceFilterActive, setPriceFilterActive] = useState(false);
   const [minRating, setMinRating] = useState(0);
   const [selectedFarmTypes, setSelectedFarmTypes] = useState<string[]>([]);
   const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
@@ -116,6 +121,7 @@ export function FarmsExplorer() {
   const [sortBy, setSortBy] = useState("featured");
   const [onlySaved, setOnlySaved] = useState(initialSaved);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [approvedDbStays, setApprovedDbStays] = useState<StayRecord[]>([]);
   const [approvedDbFarms, setApprovedDbFarms] = useState<ExploreFarmItem[]>([]);
   const [dbFarmsLoading, setDbFarmsLoading] = useState(false);
   const [dbFarmsError, setDbFarmsError] = useState<string | null>(null);
@@ -139,22 +145,30 @@ export function FarmsExplorer() {
           ? "price_desc"
           : undefined;
 
-    exploreApi
-      .getFarms({
+    Promise.all([
+      stayApi.getPublicStays({
+        search: query.trim() || undefined,
+        state: selectedLocation !== "All" ? selectedLocation : undefined,
+        guests: minGuests > 0 ? minGuests : undefined,
+      }),
+      exploreApi.getFarms({
         search: query.trim() || undefined,
         experience: experienceParam || undefined,
         state: selectedLocation !== "All" ? selectedLocation : undefined,
         sort: apiSort,
         limit: 24,
-      })
-      .then((res) => {
+      }),
+    ])
+      .then(([staysRes, farmsRes]) => {
         if (active) {
-          setApprovedDbFarms(res.farms || []);
+          setApprovedDbStays(staysRes.stays || []);
+          setApprovedDbFarms(farmsRes.farms || []);
           setDbFarmsLoading(false);
         }
       })
       .catch((err) => {
         if (active) {
+          setApprovedDbStays([]);
           setApprovedDbFarms([]);
           setDbFarmsError(err?.message || "Failed to load farms");
           setDbFarmsLoading(false);
@@ -163,7 +177,7 @@ export function FarmsExplorer() {
     return () => {
       active = false;
     };
-  }, [query, experienceParam, selectedLocation, sortBy]);
+  }, [query, experienceParam, selectedLocation, sortBy, minGuests]);
 
   const clearExperienceFilter = () => {
     const params = new URLSearchParams(searchParams.toString());
@@ -239,7 +253,8 @@ export function FarmsExplorer() {
       })
       .filter((stay) => {
         if (minGuests > 0 && stay.maxGuests < minGuests) return false;
-        if (stay.pricePerNight > maxPrice) return false;
+        if (priceFilterActive && maxPrice < 99000 && stay.pricePerNight > maxPrice)
+          return false;
         if (stay.rating < minRating) return false;
         return true;
       });
@@ -249,6 +264,7 @@ export function FarmsExplorer() {
     approvedDbFarms,
     minGuests,
     maxPrice,
+    priceFilterActive,
     minRating,
   ]);
 
@@ -265,7 +281,7 @@ export function FarmsExplorer() {
 
   const activeFilterCount =
     (selectedLocation !== "All" ? 1 : 0) +
-    (maxPrice < 5000 ? 1 : 0) +
+    (priceFilterActive && maxPrice < 99000 ? 1 : 0) +
     (minRating > 0 ? 1 : 0) +
     selectedFarmTypes.length +
     selectedActivities.length +
@@ -276,7 +292,8 @@ export function FarmsExplorer() {
     setQuery("");
     setSelectedLocation("All");
     setMinGuests(0);
-    setMaxPrice(5000);
+    setMaxPrice(99000);
+    setPriceFilterActive(false);
     setMinRating(0);
     setSelectedFarmTypes([]);
     setSelectedActivities([]);
@@ -285,61 +302,129 @@ export function FarmsExplorer() {
     setOnlySaved(false);
   };
 
-  const filteredFarms = useMemo(() => {
-    return FARM_STAYS.filter((farm) => {
-      if (onlySaved && !savedFarmIds.includes(farm._id)) return false;
-      if (minGuests > 0 && farm.maxGuests < minGuests) return false;
+  const filteredFarms = useMemo<FarmStay[]>(() => {
+    const dbMapped = approvedDbStays.map((stay): FarmStay => {
+      const farmRef = typeof stay.farmId === "object" ? stay.farmId : null;
+      const village = farmRef?.location?.village || "";
+      const district = farmRef?.location?.district || "";
+      const state = farmRef?.location?.state || "";
+      const locString =
+        [village, district].filter(Boolean).join(", ") || state || "Rural India";
+      const hostObj =
+        typeof (
+          stay as unknown as {
+            farmerId?: { _id?: string; fullName?: string };
+          }
+        ).farmerId === "object"
+          ? (
+              stay as unknown as {
+                farmerId: { _id: string; fullName: string };
+              }
+            ).farmerId
+          : null;
 
+      return {
+        _id: stay._id,
+        slug: stay._id,
+        title: stay.stayName,
+        location: locString,
+        region: district || state || "India",
+        state: state || "India",
+        rating: 4.9,
+        reviewCount: 0,
+        pricePerNight: stay.pricePerNight,
+        shortDescription: stay.description,
+        fullDescription: stay.description,
+        image: stay.images?.[0] || "/images/farm-coorg.jpg",
+        gallery: stay.images?.length
+          ? stay.images
+          : ["/images/farm-coorg.jpg"],
+        maxGuests: stay.maxGuests,
+        bedrooms: stay.totalRooms,
+        farmType: stay.stayType,
+        activities: [],
+        includedExperiences: [],
+        amenities: stay.amenities || [],
+        sustainabilityBadge: stay.isFeatured
+          ? "Popular Verified Stay"
+          : "Admin Verified Stay",
+        highlights: stay.amenities?.slice(0, 3) || [],
+        host: {
+          _id: hostObj?._id || String(stay.farmerId),
+          name: hostObj?.fullName || "Verified Host",
+          village: village || district || "Rural India",
+          yearsHosting: 3,
+          bio: "Admin-verified RuralRoots farm stay host.",
+          languages: ["Hindi", "English"],
+          verified: true,
+        },
+        featured: Boolean(stay.isFeatured),
+      };
+    });
+
+    const dbTitles = new Set(dbMapped.map((s) => s.title.toLowerCase()));
+    const popularUnique = FARM_STAYS.filter((fs) => {
+      if (dbTitles.has(fs.title.toLowerCase())) return false;
       if (
         selectedLocation !== "All" &&
-        farm.region.toLowerCase() !== selectedLocation.toLowerCase()
+        fs.region.toLowerCase() !== selectedLocation.toLowerCase() &&
+        !fs.state.toLowerCase().includes(selectedLocation.toLowerCase())
       ) {
         return false;
       }
-
-      if (farm.pricePerNight > maxPrice) return false;
-      if (farm.rating < minRating) return false;
-
-      if (
-        selectedFarmTypes.length > 0 &&
-        !selectedFarmTypes.includes(farm.farmType)
-      ) {
-        return false;
-      }
-
-      if (
-        selectedActivities.length > 0 &&
-        !selectedActivities.every((act) => farm.activities.includes(act))
-      ) {
-        return false;
-      }
-
-      if (
-        selectedAmenities.length > 0 &&
-        !selectedAmenities.every((am) => farm.amenities.includes(am))
-      ) {
-        return false;
-      }
-
       if (query.trim()) {
         const q = query.trim().toLowerCase();
         const hay =
-          `${farm.title} ${farm.location} ${farm.state} ${farm.region} ${farm.farmType} ${farm.activities.join(" ")}`.toLowerCase();
+          `${fs.title} ${fs.location} ${fs.state} ${fs.region} ${fs.farmType} ${fs.activities.join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
-
       return true;
-    }).sort((a, b) => {
-      if (sortBy === "price-asc") return a.pricePerNight - b.pricePerNight;
-      if (sortBy === "price-desc") return b.pricePerNight - a.pricePerNight;
-      if (sortBy === "rating") return b.rating - a.rating;
-      if (sortBy === "reviews") return b.reviewCount - a.reviewCount;
-      return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
     });
+
+    return [...dbMapped, ...popularUnique]
+      .filter((farm) => {
+        if (onlySaved && !savedFarmIds.includes(farm._id)) return false;
+        if (minGuests > 0 && farm.maxGuests < minGuests) return false;
+        if (priceFilterActive && maxPrice < 99000 && farm.pricePerNight > maxPrice)
+          return false;
+        if (farm.rating < minRating) return false;
+
+        if (
+          selectedFarmTypes.length > 0 &&
+          !selectedFarmTypes.includes(farm.farmType)
+        ) {
+          return false;
+        }
+
+        if (
+          selectedActivities.length > 0 &&
+          !selectedActivities.every((act) => farm.activities.includes(act))
+        ) {
+          return false;
+        }
+
+        if (
+          selectedAmenities.length > 0 &&
+          !selectedAmenities.every((am) => farm.amenities.includes(am))
+        ) {
+          return false;
+        }
+
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === "price-asc") return a.pricePerNight - b.pricePerNight;
+        if (sortBy === "price-desc") return b.pricePerNight - a.pricePerNight;
+        if (sortBy === "rating") return b.rating - a.rating;
+        if (sortBy === "reviews") return b.reviewCount - a.reviewCount;
+        return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+      });
   }, [
+    approvedDbStays,
     query,
     selectedLocation,
     maxPrice,
+    priceFilterActive,
     minRating,
     selectedFarmTypes,
     selectedActivities,
@@ -413,22 +498,28 @@ export function FarmsExplorer() {
             Max Price / Night
           </label>
           <span className="text-sm font-bold text-[#1B4332]">
-            {formatCurrency(maxPrice)}
+            {!priceFilterActive || maxPrice >= 99000
+              ? "All Prices"
+              : formatCurrency(maxPrice)}
           </span>
         </div>
         <input
           id="price-range"
           type="range"
-          min={2500}
-          max={5000}
-          step={100}
+          min={500}
+          max={99000}
+          step={500}
           value={maxPrice}
-          onChange={(e) => setMaxPrice(Number(e.target.value))}
+          onChange={(e) => {
+            const val = Number(e.target.value);
+            setMaxPrice(val);
+            setPriceFilterActive(val < 99000);
+          }}
           className="w-full accent-[#1B4332] cursor-pointer"
         />
         <div className="flex justify-between text-[11px] text-[#1F2937]/60">
-          <span>{formatCurrency(2500)}</span>
-          <span>{formatCurrency(5000)}+</span>
+          <span>{formatCurrency(500)}</span>
+          <span>{formatCurrency(99000)}+</span>
         </div>
       </div>
 
@@ -724,22 +815,38 @@ export function FarmsExplorer() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {experienceFarmStays.map((farm) => (
-                    <FarmCard key={farm._id} farm={farm} />
+                  {experienceFarmStays.map((farm, index) => (
+                    <FarmCard key={farm._id} farm={farm} priority={index < 3} />
                   ))}
                 </div>
               )
             )
           ) : (
             <>
+              {/* Unified Property Category Tabs */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-[#1F2937]/75">
-                  Showing{" "}
-                  <span className="font-semibold text-[#1B4332]">
-                    {filteredFarms.length}
-                  </span>{" "}
-                  verified farm {filteredFarms.length === 1 ? "stay" : "stays"}
-                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { key: "all", label: "All Properties" },
+                      { key: "stays", label: `Farm Stays (${filteredFarms.length})` },
+                      { key: "farms", label: `Agricultural Farms (${approvedDbFarms.length})` },
+                    ] as const
+                  ).map((cat) => (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => setPropertyCategory(cat.key)}
+                      className={`rounded-full px-4 py-1.5 text-xs font-semibold border transition-colors ${
+                        propertyCategory === cat.key
+                          ? "bg-[#1B4332] text-white border-[#1B4332]"
+                          : "bg-white text-[#1F2937] border-[#D8D0C0] hover:border-[#1B4332]"
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
 
                 {(query || activeFilterCount > 0) && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -747,7 +854,7 @@ export function FarmsExplorer() {
                     {selectedLocation !== "All" && (
                       <Badge variant="cream">{selectedLocation}</Badge>
                     )}
-                    {maxPrice < 5000 && (
+                    {priceFilterActive && maxPrice < 99000 && (
                       <Badge variant="cream">Up to {formatCurrency(maxPrice)}</Badge>
                     )}
                     {minRating > 0 && <Badge variant="cream">{minRating}+ Stars</Badge>}
@@ -760,33 +867,35 @@ export function FarmsExplorer() {
                 )}
               </div>
 
-              {filteredFarms.length === 0 ? (
-                <div className="rounded-3xl bg-white p-14 text-center border border-[#1B4332]/10 space-y-4">
-                  <h3 className="font-serif text-2xl font-semibold text-[#1B4332]">
-                    No matching farm stays found
-                  </h3>
-                  <p className="text-sm text-[#1F2937]/70 max-w-md mx-auto">
-                    Try relaxing a few activity, amenity, or price filters to view
-                    more verified village homesteads.
-                  </p>
-                  <Button onClick={clearAll}>Reset All Filters</Button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {filteredFarms.map((farm) => (
-                    <FarmCard key={farm._id} farm={farm} />
-                  ))}
-                </div>
+              {propertyCategory !== "farms" && (
+                filteredFarms.length === 0 ? (
+                  <div className="rounded-3xl bg-white p-14 text-center border border-[#1B4332]/10 space-y-4">
+                    <h3 className="font-serif text-2xl font-semibold text-[#1B4332]">
+                      No matching farm stays found
+                    </h3>
+                    <p className="text-sm text-[#1F2937]/70 max-w-md mx-auto">
+                      Try relaxing a few activity, amenity, or price filters to view
+                      more verified village homesteads.
+                    </p>
+                    <Button onClick={clearAll}>Reset All Filters</Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {filteredFarms.map((farm, index) => (
+                      <FarmCard key={farm._id} farm={farm} priority={index < 3} />
+                    ))}
+                  </div>
+                )
               )}
 
-              {approvedDbFarms.length > 0 && !onlySaved && (
+              {propertyCategory !== "stays" && approvedDbFarms.length > 0 && !onlySaved && (
                 <div className="pt-8 border-t border-[#1B4332]/10 space-y-5">
                   <div>
                     <span className="inline-flex items-center rounded-full bg-[#D8F3DC] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#1B4332]">
                       Verified Partner Farms
                     </span>
                     <h2 className="font-serif text-2xl font-semibold text-[#1B4332] mt-1">
-                      Newly Approved Host Farms ({approvedDbFarms.length})
+                      Approved Agricultural &amp; Host Farms ({approvedDbFarms.length})
                     </h2>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">

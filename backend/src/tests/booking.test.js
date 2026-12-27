@@ -94,7 +94,7 @@ describe("Booking & Availability Management API", () => {
       password: env.adminPassword,
     });
 
-    await farmer1.post("/api/farmers/profile").send({
+    const p1Res = await farmer1.post("/api/farmers/profile").send({
       fullName: "Bopanna Host",
       state: "Karnataka",
       district: "Kodagu",
@@ -102,8 +102,9 @@ describe("Booking & Availability Management API", () => {
       address: "Coffee Estate",
       pincode: "571201",
     });
+    await admin.patch(`/api/admin/farmers/${p1Res.body.profile._id}/verify`);
 
-    await farmer2.post("/api/farmers/profile").send({
+    const p2Res = await farmer2.post("/api/farmers/profile").send({
       fullName: "Other Host",
       state: "Kerala",
       district: "Wayanad",
@@ -111,6 +112,7 @@ describe("Booking & Availability Management API", () => {
       address: "Spice Estate",
       pincode: "673577",
     });
+    await admin.patch(`/api/admin/farmers/${p2Res.body.profile._id}/verify`);
 
     const fRes = await farmer1.post("/api/farms").send({
       farmName: "Misty Ridge Farmstay",

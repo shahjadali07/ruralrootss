@@ -68,6 +68,18 @@ router.patch(
 );
 router.patch("/farms/:id/deactivate", adminExt.deactivateFarm);
 
+// Farm Stay Verification
+router.get("/stays", adminExt.getAllStaysAdmin);
+router.patch("/stays/:id/approve", adminExt.approveStayAdmin);
+router.patch(
+  "/stays/:id/reject",
+  validate(rejectionReasonSchema),
+  adminExt.rejectStayAdmin
+);
+router.patch("/stays/:id/suspend", adminExt.suspendStayAdmin);
+router.patch("/stays/:id/reactivate", adminExt.reactivateStayAdmin);
+router.patch("/stays/:id/toggle-featured", adminExt.toggleStayFeaturedAdmin);
+
 // Artisan Business Verification
 router.get("/artisan-businesses", artisanCtrl.getAllArtisanBusinessesAdmin);
 router.get(

@@ -4,6 +4,10 @@ const mongoose = require("mongoose");
 const { User } = require("../models/User");
 const { FarmerProfile } = require("../models/FarmerProfile");
 const { Farm } = require("../models/Farm");
+const { Stay } = require("../models/Stay");
+const { ServiceProvider } = require("../models/ServiceProvider");
+const { Service } = require("../models/Service");
+const { ArtisanBusiness } = require("../models/ArtisanBusiness");
 const { Booking } = require("../models/Booking");
 const { Order } = require("../models/Order");
 const { FarmReview } = require("../models/FarmReview");
@@ -40,11 +44,16 @@ async function recordAdminLog({
 // GET /api/admin/dashboard/stats
 const getDashboardStats = asyncHandler(async (_req, res) => {
   const [
+    totalUsers,
     totalFarmers,
     totalTourists,
+    totalServiceProviders,
     totalFarms,
     pendingFarmerVerifications,
     pendingFarmApprovals,
+    pendingServiceProviders,
+    pendingArtisanBusinesses,
+    pendingServices,
     totalBookings,
     completedBookings,
     earningBookings,
@@ -53,11 +62,14 @@ const getDashboardStats = asyncHandler(async (_req, res) => {
     pendingVerificationRequests,
     recentFarms,
     recentBookings,
+    recentActivities,
     monthlyUsersAgg,
     bookingStatsAgg,
   ] = await Promise.all([
+    User.countDocuments({}),
     User.countDocuments({ role: "farmer" }),
     User.countDocuments({ role: "tourist" }),
+    User.countDocuments({ role: "service_provider" }),
     Farm.countDocuments({}),
     FarmerProfile.countDocuments({
       verificationStatus: { $in: ["Pending", "Under Review"] },
@@ -65,6 +77,9 @@ const getDashboardStats = asyncHandler(async (_req, res) => {
     Farm.countDocuments({
       verificationStatus: { $in: ["Pending", "Under Review"] },
     }),
+    ServiceProvider.countDocuments({ verificationStatus: "Pending" }),
+    ArtisanBusiness.countDocuments({ verificationStatus: "Pending" }),
+    Service.countDocuments({ status: "Pending" }),
     Booking.countDocuments({}),
     Booking.countDocuments({ status: "completed" }),
     Booking.find({ status: { $in: ["confirmed", "completed"] } })
@@ -73,7 +88,7 @@ const getDashboardStats = asyncHandler(async (_req, res) => {
     Order.find({ orderStatus: { $ne: "Cancelled" } })
       .select("totalAmount")
       .lean(),
-    User.find({ role: { $in: ["farmer", "tourist"] } })
+    User.find({ role: { $in: ["farmer", "tourist", "service_provider"] } })
       .sort({ createdAt: -1 })
       .limit(6)
       .select("name email role accountStatus isVerified createdAt")
@@ -95,6 +110,11 @@ const getDashboardStats = asyncHandler(async (_req, res) => {
       .populate("farm", "farmName")
       .sort({ createdAt: -1 })
       .limit(6)
+      .lean(),
+    AdminActivityLog.find({})
+      .populate("adminId", "name email")
+      .sort({ createdAt: -1 })
+      .limit(8)
       .lean(),
     User.aggregate([
       { $match: { role: { $in: ["farmer", "tourist"] } } },
@@ -147,14 +167,27 @@ const getDashboardStats = asyncHandler(async (_req, res) => {
     bookingStatusCounts[item._id] = item.count;
   }
 
+  const pendingApprovals =
+    pendingFarmerVerifications +
+    pendingFarmApprovals +
+    pendingServiceProviders +
+    pendingArtisanBusinesses +
+    pendingServices;
+
   res.status(200).json({
     success: true,
     stats: {
+      totalUsers,
       totalFarmers,
       totalTourists,
+      totalServiceProviders,
       totalFarms,
       pendingFarmerVerifications,
       pendingFarmApprovals,
+      pendingServiceProviders,
+      pendingArtisanBusinesses,
+      pendingServices,
+      pendingApprovals,
       totalBookings,
       completedBookings,
       totalRevenue,
@@ -163,6 +196,7 @@ const getDashboardStats = asyncHandler(async (_req, res) => {
     pendingVerificationRequests,
     recentFarms,
     recentBookings,
+    recentActivities,
     charts: {
       monthlyRegistrations: Array.from(monthMap.values()),
       bookingStatistics: Object.entries(bookingStatusCounts).map(
@@ -783,6 +817,213 @@ const getActivityLogsAdmin = asyncHandler(async (req, res) => {
   });
 });
 
+// GET /api/admin/stays
+const getAllStaysAdmin = asyncHandler(async (req, res) => {
+  const { status = "all", search = "", page = 1, limit = 20 } = req.query;
+  const query = {};
+  if (status && status !== "all") {
+    query.verificationStatus = status;
+  }
+  if (String(search).trim()) {
+    const regex = new RegExp(String(search).trim(), "i");
+    query.$or = [
+      { stayName: regex },
+      { stayType: regex },
+      { description: regex },
+    ];
+  }
+
+  const pageNum = Math.max(1, Number(page) || 1);
+  const limitNum = Math.min(50, Math.max(1, Number(limit) || 20));
+
+  const [stays, total] = await Promise.all([
+    Stay.find(query)
+      .populate("farmId", "farmName location verificationStatus")
+      .populate("farmerId", "fullName email mobileNumber state district")
+      .populate("experiences")
+      .populate("reviewedBy", "name email")
+      .sort({ createdAt: -1 })
+      .skip((pageNum - 1) * limitNum)
+      .limit(limitNum)
+      .lean(),
+    Stay.countDocuments(query),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    stays,
+    pagination: { total, page: pageNum, pages: Math.ceil(total / limitNum) },
+  });
+});
+
+// PATCH /api/admin/stays/:id/approve
+const approveStayAdmin = asyncHandler(async (req, res) => {
+  const stay = await Stay.findByIdAndUpdate(
+    req.params.id,
+    {
+      $set: {
+        verificationStatus: "Approved",
+        rejectionReason: "",
+        reviewedBy: req.user._id,
+        reviewedAt: new Date(),
+      },
+    },
+    { new: true }
+  )
+    .populate("farmId", "farmName location verificationStatus")
+    .populate("farmerId", "fullName email mobileNumber state district");
+
+  if (!stay) throw new ApiError(404, "Farm stay not found.");
+
+  await recordAdminLog({
+    adminId: req.user._id,
+    actionType: "STAY_APPROVED",
+    targetModel: "Stay",
+    targetId: stay._id,
+    description: `Approved farm stay "${stay.stayName}".`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: `Farm stay "${stay.stayName}" approved successfully.`,
+    stay,
+  });
+});
+
+// PATCH /api/admin/stays/:id/reject
+const rejectStayAdmin = asyncHandler(async (req, res) => {
+  const reason = String(req.body?.rejectionReason || "").trim();
+  if (reason.length < 5) {
+    throw new ApiError(
+      400,
+      "Rejection reason is required (minimum 5 characters)."
+    );
+  }
+
+  const stay = await Stay.findByIdAndUpdate(
+    req.params.id,
+    {
+      $set: {
+        verificationStatus: "Rejected",
+        rejectionReason: reason,
+        reviewedBy: req.user._id,
+        reviewedAt: new Date(),
+      },
+    },
+    { new: true }
+  )
+    .populate("farmId", "farmName location verificationStatus")
+    .populate("farmerId", "fullName email mobileNumber state district");
+
+  if (!stay) throw new ApiError(404, "Farm stay not found.");
+
+  await recordAdminLog({
+    adminId: req.user._id,
+    actionType: "STAY_REJECTED",
+    targetModel: "Stay",
+    targetId: stay._id,
+    description: `Rejected farm stay "${stay.stayName}": ${reason}`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: `Farm stay "${stay.stayName}" rejected.`,
+    stay,
+  });
+});
+
+// PATCH /api/admin/stays/:id/suspend
+const suspendStayAdmin = asyncHandler(async (req, res) => {
+  const stay = await Stay.findByIdAndUpdate(
+    req.params.id,
+    {
+      $set: {
+        verificationStatus: "Suspended",
+        reviewedBy: req.user._id,
+        reviewedAt: new Date(),
+      },
+    },
+    { new: true }
+  )
+    .populate("farmId", "farmName location verificationStatus")
+    .populate("farmerId", "fullName email mobileNumber state district");
+
+  if (!stay) throw new ApiError(404, "Farm stay not found.");
+
+  await recordAdminLog({
+    adminId: req.user._id,
+    actionType: "STAY_SUSPENDED",
+    targetModel: "Stay",
+    targetId: stay._id,
+    description: `Suspended farm stay "${stay.stayName}".`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: `Farm stay "${stay.stayName}" suspended and removed from public listings.`,
+    stay,
+  });
+});
+
+// PATCH /api/admin/stays/:id/reactivate
+const reactivateStayAdmin = asyncHandler(async (req, res) => {
+  const stay = await Stay.findByIdAndUpdate(
+    req.params.id,
+    {
+      $set: {
+        verificationStatus: "Approved",
+        rejectionReason: "",
+        reviewedBy: req.user._id,
+        reviewedAt: new Date(),
+      },
+    },
+    { new: true }
+  )
+    .populate("farmId", "farmName location verificationStatus")
+    .populate("farmerId", "fullName email mobileNumber state district");
+
+  if (!stay) throw new ApiError(404, "Farm stay not found.");
+
+  await recordAdminLog({
+    adminId: req.user._id,
+    actionType: "STAY_REACTIVATED",
+    targetModel: "Stay",
+    targetId: stay._id,
+    description: `Reactivated farm stay "${stay.stayName}".`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: `Farm stay "${stay.stayName}" reactivated and visible on /farms.`,
+    stay,
+  });
+});
+
+// PATCH /api/admin/stays/:id/toggle-featured
+const toggleStayFeaturedAdmin = asyncHandler(async (req, res) => {
+  const stay = await Stay.findById(req.params.id);
+  if (!stay) throw new ApiError(404, "Farm stay not found.");
+
+  stay.isFeatured = !stay.isFeatured;
+  await stay.save();
+
+  await recordAdminLog({
+    adminId: req.user._id,
+    actionType: "STAY_FEATURED_UPDATED",
+    targetModel: "Stay",
+    targetId: stay._id,
+    description: `${stay.isFeatured ? "Marked" : "Unmarked"} farm stay "${stay.stayName}" as Popular/Featured.`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: stay.isFeatured
+      ? `"${stay.stayName}" marked as Popular.`
+      : `"${stay.stayName}" removed from Popular.`,
+    stay,
+  });
+});
+
 module.exports = {
   recordAdminLog,
   getDashboardStats,
@@ -795,6 +1036,12 @@ module.exports = {
   getAllFarmsAdmin,
   requestFarmModifications,
   deactivateFarm,
+  getAllStaysAdmin,
+  approveStayAdmin,
+  rejectStayAdmin,
+  suspendStayAdmin,
+  reactivateStayAdmin,
+  toggleStayFeaturedAdmin,
   getTouristsAdmin,
   getTouristDetailsAdmin,
   getBookingsAdmin,

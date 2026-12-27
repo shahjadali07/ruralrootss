@@ -90,6 +90,10 @@ const createStaySchema = z.object({
     .preprocess(parseBoolean, z.boolean())
     .optional()
     .default(true),
+  experiences: z
+    .preprocess(parseStringArray, z.array(z.string().trim()))
+    .optional()
+    .default([]),
 });
 
 const updateStaySchema = createStaySchema.partial().extend({

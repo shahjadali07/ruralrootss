@@ -24,6 +24,7 @@ import {
   Loader2,
   Phone,
   Mail,
+  BedDouble,
 } from "lucide-react";
 import {
   exploreApi,
@@ -32,6 +33,8 @@ import {
   FarmReviewItem,
 } from "@/lib/api/exploreApi";
 import { CropListingRecord } from "@/lib/api/farmerApi";
+import { stayApi, StayRecord } from "@/lib/api/stayApi";
+import { FarmBookingSection } from "@/components/booking/FarmBookingSection";
 import { DashboardSkeleton } from "@/components/common/SkeletonCard";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +59,7 @@ export function MongoFarmDetailsClient({ farmId }: { farmId: string }) {
   const [loading, setLoading] = useState(true);
   const [farm, setFarm] = useState<ExploreFarmItem | null>(null);
   const [products, setProducts] = useState<CropListingRecord[]>([]);
+  const [stays, setStays] = useState<StayRecord[]>([]);
   const [reviews, setReviews] = useState<FarmReviewItem[]>([]);
   const [reviewSummary, setReviewSummary] = useState({
     averageRating: 0,
@@ -84,14 +88,16 @@ export function MongoFarmDetailsClient({ farmId }: { farmId: string }) {
       exploreApi.getFarmById(farmId),
       exploreApi.getFarmProducts(farmId),
       exploreApi.getFarmReviews(farmId),
+      stayApi.getPublicStaysByFarm(farmId).catch(() => ({ stays: [] })),
     ])
-      .then(([farmRes, prodRes, revRes]) => {
+      .then(([farmRes, prodRes, revRes, stayRes]) => {
         if (!active) return;
         setFarm(farmRes.farm);
         setIsFavourited(Boolean(farmRes.farm.isFavourited));
         setProducts(prodRes.products);
         setReviews(revRes.reviews);
         setReviewSummary(revRes.summary);
+        setStays(stayRes.stays || []);
       })
       .catch((err) => {
         if (!active) return;
@@ -757,6 +763,82 @@ export function MongoFarmDetailsClient({ farmId }: { farmId: string }) {
           </div>
         )}
       </section>
+
+      {/* 4b. Approved Farm Stays */}
+      {stays.length > 0 && (
+        <section className="space-y-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#A47148]">
+              Overnight &amp; Farm Stays
+            </p>
+            <h2 className="font-serif text-2xl font-bold text-[#1B4332]">
+              Available Accommodations ({stays.length})
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {stays.map((stay) => (
+              <article
+                key={stay._id}
+                className="rounded-3xl bg-white border border-[#1B4332]/10 overflow-hidden shadow-sm flex flex-col justify-between"
+              >
+                <div>
+                  {stay.images?.[0] && (
+                    <div className="relative h-48 w-full bg-[#F8F5EC]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={stay.images[0]}
+                        alt={stay.stayName}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="absolute top-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#1B4332]">
+                        {stay.stayType}
+                      </span>
+                      <span className="absolute bottom-3 right-3 rounded-full bg-[#1B4332]/90 px-3 py-1 text-xs font-bold text-white">
+                        {formatCurrency(stay.pricePerNight)} / night
+                      </span>
+                    </div>
+                  )}
+                  <div className="p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-serif text-xl font-bold text-[#1B4332]">
+                        {stay.stayName}
+                      </h3>
+                      <Badge variant="forest">Verified</Badge>
+                    </div>
+                    <p className="text-sm text-[#1F2937]/75">{stay.description}</p>
+                    <div className="flex flex-wrap gap-3 text-xs text-[#52606D]">
+                      <span className="inline-flex items-center gap-1">
+                        <BedDouble className="h-3.5 w-3.5 text-[#52B788]" />
+                        {stay.totalRooms} {stay.totalRooms === 1 ? "Room" : "Rooms"}
+                      </span>
+                      <span>Up to {stay.maxGuests} Guests</span>
+                      <span>Check-in: {stay.checkInTime}</span>
+                      <span>Check-out: {stay.checkOutTime}</span>
+                    </div>
+                    {stay.amenities?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {stay.amenities.slice(0, 6).map((a) => (
+                          <Badge key={a} variant="cream">
+                            {a}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="px-5 pb-5">
+                  <Button asChild size="sm" className="w-full">
+                    <a href="#book-farm-visit">Select Dates &amp; Book</a>
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 4c. Real Backend Availability & Booking Section */}
+      <FarmBookingSection farmId={farm._id} farmName={farm.farmName} />
 
       {/* 5. Farm Reviews */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

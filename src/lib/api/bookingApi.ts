@@ -33,6 +33,14 @@ export interface AvailabilityRecord {
   updatedAt?: string;
 }
 
+export interface SelectedExperienceItem {
+  experienceId: string;
+  experienceName: string;
+  isFree: boolean;
+  pricePerPerson: number;
+  totalExperiencePrice: number;
+}
+
 export interface BookingRecord {
   _id: string;
   bookingCode: string;
@@ -68,10 +76,13 @@ export interface BookingRecord {
       };
   availability: string;
   bookingDate: string;
+  checkOutDate?: string;
   timeSlot: string;
   visitors: number;
   pricePerVisitor: number;
   totalAmount: number;
+  selectedActivities?: string[];
+  selectedExperiences?: SelectedExperienceItem[];
   status: BookingStatus;
   notes?: string;
   cancellationReason?: string;
@@ -188,6 +199,10 @@ export const bookingApi = {
     timeSlot: string;
     visitors: number;
     notes?: string;
+    stayId?: string;
+    nights?: number;
+    checkOutDate?: string;
+    experienceIds?: string[];
   }) =>
     bookingFetch<{
       success: boolean;

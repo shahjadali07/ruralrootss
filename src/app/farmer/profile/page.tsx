@@ -20,7 +20,8 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
 import { ApiClientError } from "@/lib/api/authApi";
-import { farmerApi } from "@/lib/api/farmerApi";
+import { farmerApi, FarmerProfileRecord } from "@/lib/api/farmerApi";
+import { FarmerVerificationCard } from "@/components/farmer/FarmerVerificationCard";
 
 function FarmerProfileContent() {
   const { user } = useAuth();
@@ -29,7 +30,8 @@ function FarmerProfileContent() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasProfile, setHasProfile] = useState(false);
-  const [profileCompleted, setProfileCompleted] = useState(false);
+  const [profileRecord, setProfileRecord] =
+    useState<FarmerProfileRecord | null>(null);
   const [existingImage, setExistingImage] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>([]);
 
@@ -54,7 +56,7 @@ function FarmerProfileContent() {
         if (!active) return;
         if (res.profile) {
           setHasProfile(true);
-          setProfileCompleted(res.profile.profileCompleted);
+          setProfileRecord(res.profile);
           setFullName(res.profile.fullName);
           setMobileNumber(res.profile.mobileNumber);
           setEmail(res.profile.email || "");
@@ -131,14 +133,17 @@ function FarmerProfileContent() {
         ? await farmerApi.updateProfile(formData)
         : await farmerApi.createProfile(formData);
       setHasProfile(true);
-      setProfileCompleted(res.profile.profileCompleted);
+      setProfileRecord(res.profile);
       if (res.profile.profileImage) {
         setExistingImage([res.profile.profileImage]);
         setFiles([]);
       }
       toast({
-        title: hasProfile ? "Profile Updated" : "Profile Completed!",
-        description: "You can now register farms and publish crop listings.",
+        title: hasProfile ? "Profile Updated" : "Profile Submitted!",
+        description:
+          res.profile.verificationStatus === "Verified"
+            ? "Your profile is verified and farm registration is enabled."
+            : "Your profile has been submitted for admin verification.",
       });
     } catch (err) {
       const msg =
@@ -161,7 +166,7 @@ function FarmerProfileContent() {
       headerTitle="Complete Your Farmer Profile"
       headerSubtitle="Your verified farmer details help buyers and admins trust your farm listings."
       headerActions={
-        profileCompleted ? (
+        profileRecord?.verificationStatus === "Verified" ? (
           <Button asChild size="sm">
             <Link href="/farmer/farms/add">
               <span>Register a Farm</span>
@@ -175,38 +180,11 @@ function FarmerProfileContent() {
         <DashboardSkeleton />
       ) : (
         <div className="space-y-6 max-w-3xl">
-          {/* Completion Status Banner */}
-          <div className="rounded-3xl bg-white p-5 border border-[#1B4332]/10 shadow-sm flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              {profileCompleted ? (
-                <CheckCircle2 className="h-6 w-6 text-[#52B788] shrink-0" />
-              ) : (
-                <AlertCircle className="h-6 w-6 text-amber-600 shrink-0" />
-              )}
-              <div>
-                <p className="font-semibold text-sm text-[#1B4332]">
-                  {profileCompleted
-                    ? "Farmer Profile Completed"
-                    : "Profile Incomplete"}
-                </p>
-                <p className="text-xs text-[#1F2937]/70">
-                  {profileCompleted
-                    ? "Your profile is verified and ready for farm and crop registrations."
-                    : "Fill in your village, district, state, address, and PIN code to unlock farm registration."}
-                </p>
-              </div>
-            </div>
-
-            <Badge
-              className={
-                profileCompleted
-                  ? "bg-[#D8F3DC] text-[#1B4332]"
-                  : "bg-amber-100 text-amber-800"
-              }
-            >
-              {profileCompleted ? "Completed" : "Action Required"}
-            </Badge>
-          </div>
+          {/* Verification Status Banner */}
+          <FarmerVerificationCard
+            profile={profileRecord}
+            showActionLink={false}
+          />
 
           <form
             onSubmit={handleSubmit}

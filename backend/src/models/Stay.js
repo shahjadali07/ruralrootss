@@ -82,10 +82,45 @@ const staySchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    experiences: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "RuralExperience",
+        },
+      ],
+      default: [],
+    },
     isAvailable: {
       type: Boolean,
       default: true,
       index: true,
+    },
+    isFeatured: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    verificationStatus: {
+      type: String,
+      enum: ["Pending", "Approved", "Rejected", "Suspended"],
+      default: "Pending",
+      index: true,
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 500,
+    },
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    reviewedAt: {
+      type: Date,
+      default: null,
     },
   },
   {
@@ -99,7 +134,8 @@ const staySchema = new mongoose.Schema(
   }
 );
 
-staySchema.index({ farmId: 1, isAvailable: 1, createdAt: -1 });
+staySchema.index({ farmId: 1, verificationStatus: 1, isAvailable: 1, createdAt: -1 });
+staySchema.index({ verificationStatus: 1, isAvailable: 1, createdAt: -1 });
 staySchema.index({ farmerId: 1, createdAt: -1 });
 
 const Stay = mongoose.models.Stay || mongoose.model("Stay", staySchema);

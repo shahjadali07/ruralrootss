@@ -1,4 +1,5 @@
 import { ApiClientError } from "@/lib/api/authApi";
+import { RuralExperienceRecord } from "@/lib/api/experienceApi";
 
 export type StayType =
   | "Cottage"
@@ -37,11 +38,23 @@ export interface StayFarmRef {
     village?: string;
   };
   verificationStatus?: string;
+  farmingType?: string;
+  cultivatedCrops?: string[];
+  experiences?: string[];
+  farmImages?: string[];
+}
+
+export interface StayFarmerRef {
+  _id: string;
+  fullName: string;
+  state?: string;
+  district?: string;
+  village?: string;
 }
 
 export interface StayRecord {
   _id: string;
-  farmerId: string;
+  farmerId: string | StayFarmerRef;
   farmId: string | StayFarmRef;
   stayName: string;
   stayType: StayType;
@@ -53,7 +66,12 @@ export interface StayRecord {
   checkInTime: string;
   checkOutTime: string;
   images: string[];
+  experiences?: RuralExperienceRecord[];
   isAvailable: boolean;
+  isFeatured?: boolean;
+  verificationStatus?: "Pending" | "Approved" | "Rejected" | "Suspended";
+  rejectionReason?: string;
+  reviewedAt?: string | null;
   farmBookingStats?: {
     total: number;
     confirmed: number;
@@ -175,5 +193,24 @@ export const stayApi = {
       success: boolean;
       stays: StayRecord[];
     }>(`/api/farms/${farmId}/stays`);
+  },
+
+  getPublicStays(params?: {
+    search?: string;
+    state?: string;
+    maxPrice?: number;
+    guests?: number;
+  }) {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set("search", params.search);
+    if (params?.state && params.state !== "All") qs.set("state", params.state);
+    if (params?.maxPrice !== undefined) qs.set("maxPrice", String(params.maxPrice));
+    if (params?.guests !== undefined && params.guests > 0)
+      qs.set("guests", String(params.guests));
+    const q = qs.toString();
+    return requestJson<{
+      success: boolean;
+      stays: StayRecord[];
+    }>(`/api/stays/public${q ? `?${q}` : ""}`);
   },
 };

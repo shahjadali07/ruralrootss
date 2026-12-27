@@ -32,7 +32,7 @@ import { FarmGallery } from "@/components/farms/FarmGallery";
 import { FarmLocationMap } from "@/components/farms/FarmLocationMap";
 import { FarmHostInquiry } from "@/components/farms/FarmHostInquiry";
 import { FarmHeaderActions } from "@/components/farms/FarmHeaderActions";
-import { MongoFarmDetailsClient } from "@/components/farms/MongoFarmDetailsClient";
+import { MongoEntityDetailsRouter } from "@/components/farms/MongoEntityDetailsRouter";
 import { formatCurrency } from "@/lib/utils";
 
 const AMENITY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -60,7 +60,7 @@ async function FarmDetailsContent({
 
   if (!farm) {
     if (/^[0-9a-fA-F]{24}$/.test(id)) {
-      return <MongoFarmDetailsClient farmId={id} />;
+      return <MongoEntityDetailsRouter id={id} />;
     }
     notFound();
   }

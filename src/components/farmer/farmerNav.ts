@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   Star,
   BedDouble,
+  Sparkles,
   Palette,
   ClipboardCheck,
 } from "lucide-react";
@@ -48,6 +49,11 @@ export const FARMER_NAV_ITEMS: SidebarNavItem[] = [
     label: "Manage Stays",
     href: "/farmer/stays",
     icon: BedDouble,
+  },
+  {
+    label: "My Rural Experiences",
+    href: "/farmer/experiences",
+    icon: Sparkles,
   },
   {
     label: "Manage Artisan Business",

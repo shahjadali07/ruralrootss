@@ -12,9 +12,10 @@ import { useBookingStore } from "@/store/useBookingStore";
 
 interface FarmCardProps {
   farm: FarmStay;
+  priority?: boolean;
 }
 
-export function FarmCard({ farm }: FarmCardProps) {
+export function FarmCard({ farm, priority = false }: FarmCardProps) {
   const { savedFarmIds, toggleSavedFarm } = useBookingStore();
   const isSaved = savedFarmIds.includes(farm._id);
 
@@ -30,6 +31,8 @@ export function FarmCard({ farm }: FarmCardProps) {
             src={farm.image}
             alt={farm.title}
             fill
+            loading={priority ? "eager" : undefined}
+            priority={priority}
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             className="object-cover transition-transform duration-500 group-hover:scale-105"
           />

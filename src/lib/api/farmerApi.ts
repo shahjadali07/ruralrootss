@@ -24,6 +24,14 @@ export interface FarmerProfileRecord {
   village: string;
   pincode: string;
   profileCompleted: boolean;
+  verificationStatus?:
+    | "Pending"
+    | "Under Review"
+    | "Verified"
+    | "Rejected"
+    | "Suspended";
+  rejectionReason?: string;
+  reviewedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

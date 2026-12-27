@@ -34,6 +34,39 @@ async function requireFarmerProfile(userId) {
   return profile;
 }
 
+async function requireVerifiedFarmerProfile(userId) {
+  const profile = await FarmerProfile.findOne({ userId });
+  if (!profile || !profile.profileCompleted) {
+    throw new ApiError(
+      403,
+      "Please complete your farmer profile and wait for admin verification before registering a farm."
+    );
+  }
+
+  if (profile.verificationStatus === "Rejected") {
+    throw new ApiError(
+      403,
+      "Your farmer profile was rejected. Please update and resubmit your profile for admin approval before registering a farm."
+    );
+  }
+
+  if (profile.verificationStatus === "Suspended") {
+    throw new ApiError(
+      403,
+      "Your farmer profile is currently suspended. Farm registration is disabled."
+    );
+  }
+
+  if (profile.verificationStatus !== "Verified") {
+    throw new ApiError(
+      403,
+      "Your profile is currently awaiting admin verification. You will be able to register your farm once your profile has been approved."
+    );
+  }
+
+  return profile;
+}
+
 function toAcres(landArea, unit) {
   if (unit === "Hectare") return landArea * 2.47105;
   if (unit === "Bigha") return landArea * 0.62;
@@ -373,7 +406,7 @@ const getFarmCategories = asyncHandler(async (_req, res) => {
 });
 
 const createFarm = asyncHandler(async (req, res) => {
-  const profile = await requireFarmerProfile(req.user._id);
+  const profile = await requireVerifiedFarmerProfile(req.user._id);
   const data = req.validatedBody;
 
   const uploadedImages = await Promise.all(

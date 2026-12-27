@@ -1,16 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { format } from "date-fns";
+import { useSearchParams } from "next/navigation";
+import { format, addDays } from "date-fns";
 import {
   CalendarDays,
-  Plus,
   Trash2,
   Save,
   Loader2,
   Ban,
   ArrowRight,
+  ChevronDown,
+  Sparkles,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
@@ -24,24 +26,17 @@ import { useToast } from "@/components/ui/toast";
 import { farmerApi, FarmRecord } from "@/lib/api/farmerApi";
 import { AvailabilityRecord, bookingApi } from "@/lib/api/bookingApi";
 
-interface SlotDraft {
-  slotLabel: string;
-  maxCapacity: number;
-  isSlotAvailable: boolean;
-}
-
-const DEFAULT_SLOTS: SlotDraft[] = [
-  { slotLabel: "09:00 AM - 12:00 PM", maxCapacity: 8, isSlotAvailable: true },
-  { slotLabel: "03:00 PM - 06:00 PM", maxCapacity: 8, isSlotAvailable: true },
-];
-
 function FarmerAvailabilityContent() {
   const { toast } = useToast();
+  const searchParams = useSearchParams();
+  const queryFarmId = searchParams.get("farmId") || "";
 
   const [loading, setLoading] = useState(true);
   const [farms, setFarms] = useState<FarmRecord[]>([]);
   const [selectedFarmId, setSelectedFarmId] = useState("");
+  const [farmMenuOpen, setFarmMenuOpen] = useState(false);
   const [records, setRecords] = useState<AvailabilityRecord[]>([]);
+  const [bulkOpening, setBulkOpening] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() =>
     format(new Date(), "yyyy-MM-dd")
   );
@@ -50,7 +45,7 @@ function FarmerAvailabilityContent() {
   const [isAvailable, setIsAvailable] = useState(true);
   const [blockReason, setBlockReason] = useState("");
   const [pricePerVisitor, setPricePerVisitor] = useState("500");
-  const [slots, setSlots] = useState<SlotDraft[]>(DEFAULT_SLOTS);
+  const [dailyCapacity, setDailyCapacity] = useState("10");
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringWeeks, setRecurringWeeks] = useState("2");
   const [saving, setSaving] = useState(false);
@@ -81,9 +76,12 @@ function FarmerAvailabilityContent() {
       .then((res) => {
         if (!active) return;
         setFarms(res.farms);
-        if (res.farms[0]) {
-          setSelectedFarmId(res.farms[0]._id);
-          loadAvailability(res.farms[0]._id);
+        const preferred =
+          (queryFarmId && res.farms.find((f) => f._id === queryFarmId)) ||
+          res.farms[0];
+        if (preferred) {
+          setSelectedFarmId(preferred._id);
+          loadAvailability(preferred._id);
         }
       })
       .catch((err) => {
@@ -101,7 +99,53 @@ function FarmerAvailabilityContent() {
     return () => {
       active = false;
     };
-  }, [loadAvailability, toast]);
+  }, [loadAvailability, queryFarmId, toast]);
+
+  const buildFullDaySlot = (cap: number, available: boolean) => [
+    {
+      slotLabel: "Full Day Stay",
+      maxCapacity: Math.max(1, cap),
+      isSlotAvailable: available,
+    },
+  ];
+
+  const handleBulkOpen = async (days: number) => {
+    if (!selectedFarmId) return;
+    const cap = Number(dailyCapacity) || 10;
+    setBulkOpening(true);
+    try {
+      const start = new Date();
+      await Promise.all(
+        Array.from({ length: days }, (_, idx) => {
+          const ymd = format(addDays(start, idx), "yyyy-MM-dd");
+          return bookingApi.upsertAvailability({
+            farmId: selectedFarmId,
+            date: ymd,
+            timeSlots: buildFullDaySlot(cap, true),
+            pricePerVisitor: Number(pricePerVisitor) || 500,
+            isAvailable: true,
+            blockReason: "",
+            isRecurring: false,
+            recurringDays: 0,
+          });
+        })
+      );
+      await loadAvailability(selectedFarmId);
+      toast({
+        title: `Opened Next ${days} Days`,
+        description: `Tourists can now book dates for the next ${days} days.`,
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: "Bulk open failed",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "error",
+      });
+    } finally {
+      setBulkOpening(false);
+    }
+  };
 
   const activeRecord = records.find((r) => r.date === selectedDate) || null;
 
@@ -112,39 +156,26 @@ function FarmerAvailabilityContent() {
       setIsAvailable(rec.isAvailable);
       setBlockReason(rec.blockReason || "");
       setPricePerVisitor(String(rec.pricePerVisitor));
-      setSlots(
-        rec.timeSlots.map((s) => ({
-          slotLabel: s.slotLabel,
-          maxCapacity: s.maxCapacity,
-          isSlotAvailable: s.isSlotAvailable,
-        }))
-      );
+      setDailyCapacity(String(rec.maximumCapacity || 10));
     } else {
       setIsAvailable(true);
       setBlockReason("");
       setPricePerVisitor("500");
-      setSlots(DEFAULT_SLOTS);
+      setDailyCapacity("10");
     }
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFarmId) return;
-    if (slots.length === 0 || slots.some((s) => !s.slotLabel.trim())) {
-      toast({
-        title: "Invalid time slots",
-        description: "Please provide at least one valid time slot.",
-        variant: "error",
-      });
-      return;
-    }
+    const cap = Math.max(1, Number(dailyCapacity) || 1);
 
     setSaving(true);
     try {
       const res = await bookingApi.upsertAvailability({
         farmId: selectedFarmId,
         date: selectedDate,
-        timeSlots: slots,
+        timeSlots: buildFullDaySlot(cap, isAvailable),
         pricePerVisitor: Number(pricePerVisitor) || 0,
         isAvailable,
         blockReason: isAvailable ? "" : blockReason.trim(),
@@ -220,34 +251,87 @@ function FarmerAvailabilityContent() {
         />
       ) : (
         <div className="space-y-6">
-          {/* Farm Selector */}
-          <div className="rounded-2xl border border-[#E6DFD1] bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Farm Selector + Quick Open Calendar */}
+          <div className="rounded-2xl border border-[#E6DFD1] bg-white p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
-              <label
-                htmlFor="farm-select"
-                className="block text-sm font-semibold text-[#1B4332]"
-              >
+              <span className="block text-sm font-semibold text-[#1B4332]">
                 Select Farm to Manage
-              </label>
+              </span>
               <p className="text-xs text-[#6B7280]">
-                Choose a farm to view and update its visit calendar.
+                Choose a farm or use Quick Open to publish booking dates immediately.
               </p>
             </div>
-            <select
-              id="farm-select"
-              value={selectedFarmId}
-              onChange={(e) => {
-                setSelectedFarmId(e.target.value);
-                loadAvailability(e.target.value);
-              }}
-              className="h-10 rounded-xl border border-[#D8D0C0] bg-white px-4 text-sm font-medium text-[#1B4332] min-w-[260px]"
-            >
-              {farms.map((f) => (
-                <option key={f._id} value={f._id}>
-                  {f.farmName} ({f.verificationStatus})
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setFarmMenuOpen((v) => !v)}
+                  className="flex h-10 min-w-[240px] items-center justify-between gap-2 rounded-xl border border-[#D8D0C0] bg-white px-4 text-sm font-medium text-[#1B4332] hover:border-[#1B4332]/40"
+                >
+                  <span className="truncate">
+                    {(() => {
+                      const activeFarm = farms.find(
+                        (f) => f._id === selectedFarmId
+                      );
+                      return activeFarm
+                        ? `${activeFarm.farmName} (${activeFarm.verificationStatus})`
+                        : "Select Farm";
+                    })()}
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-[#52606D]" />
+                </button>
+                {farmMenuOpen && (
+                  <div className="absolute right-0 z-20 mt-1.5 w-full min-w-[260px] rounded-xl border border-[#1B4332]/15 bg-white py-1 shadow-lg">
+                    {farms.map((f) => (
+                      <button
+                        key={f._id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedFarmId(f._id);
+                          setFarmMenuOpen(false);
+                          loadAvailability(f._id);
+                        }}
+                        className={`flex w-full items-center px-3.5 py-2 text-left text-sm ${
+                          f._id === selectedFarmId
+                            ? "bg-[#D8F3DC]/60 font-semibold text-[#1B4332]"
+                            : "text-[#1F2933] hover:bg-[#F8F5EC]"
+                        }`}
+                      >
+                        {f.farmName} ({f.verificationStatus})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={bulkOpening || !selectedFarmId}
+                onClick={() => handleBulkOpen(14)}
+              >
+                {bulkOpening ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 mr-1.5 text-[#52B788]" />
+                )}
+                Quick Open 14 Days
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={bulkOpening || !selectedFarmId}
+                onClick={() => handleBulkOpen(30)}
+              >
+                {bulkOpening ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                ) : (
+                  <CalendarDays className="h-3.5 w-3.5 mr-1.5" />
+                )}
+                Quick Open 30 Days
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -369,82 +453,21 @@ function FarmerAvailabilityContent() {
                 </div>
               </div>
 
-              {/* Time Slots */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium text-[#1F2937]">
-                    Time Slots &amp; Max Capacity
-                  </label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setSlots((prev) => [
-                        ...prev,
-                        {
-                          slotLabel: "04:00 PM - 06:30 PM",
-                          maxCapacity: 6,
-                          isSlotAvailable: true,
-                        },
-                      ])
-                    }
-                  >
-                    <Plus className="h-3.5 w-3.5 mr-1" /> Add Slot
-                  </Button>
-                </div>
-
-                <div className="space-y-2.5">
-                  {slots.map((slot, idx) => (
-                    <div
-                      key={idx}
-                      className="flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-xl bg-[#FAF8F2] p-3 border border-[#E6DFD1]"
-                    >
-                      <Input
-                        value={slot.slotLabel}
-                        onChange={(e) =>
-                          setSlots((prev) =>
-                            prev.map((s, i) =>
-                              i === idx ? { ...s, slotLabel: e.target.value } : s
-                            )
-                          )
-                        }
-                        placeholder="e.g. 09:00 AM - 12:00 PM"
-                        className="flex-1"
-                      />
-                      <Input
-                        type="number"
-                        min={1}
-                        value={slot.maxCapacity}
-                        onChange={(e) =>
-                          setSlots((prev) =>
-                            prev.map((s, i) =>
-                              i === idx
-                                ? {
-                                    ...s,
-                                    maxCapacity: Number(e.target.value) || 1,
-                                  }
-                                : s
-                            )
-                          )
-                        }
-                        className="w-24"
-                        title="Max visitors"
-                      />
-                      <button
-                        type="button"
-                        disabled={slots.length <= 1}
-                        onClick={() =>
-                          setSlots((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="p-2 text-red-600 disabled:opacity-30"
-                        aria-label="Remove slot"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+              {/* Full-Day Guest Capacity */}
+              <div>
+                <label className="block text-sm font-medium text-[#1F2937] mb-1.5">
+                  Total Daily Guest Capacity (Full-Day Stay)
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={dailyCapacity}
+                  onChange={(e) => setDailyCapacity(e.target.value)}
+                  placeholder="e.g. 10"
+                />
+                <p className="text-xs text-[#6B7280] mt-1">
+                  Tourists book the full day without selecting separate time slots.
+                </p>
               </div>
 
               <div className="flex justify-end pt-2">
@@ -473,7 +496,9 @@ function FarmerAvailabilityContent() {
 export default function FarmerAvailabilityPage() {
   return (
     <ProtectedRoute allowedRoles={["farmer"]}>
-      <FarmerAvailabilityContent />
+      <Suspense fallback={<DashboardSkeleton />}>
+        <FarmerAvailabilityContent />
+      </Suspense>
     </ProtectedRoute>
   );
 }

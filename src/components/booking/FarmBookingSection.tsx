@@ -188,10 +188,15 @@ export function FarmBookingSection({
             </strong>{" "}
             — awaiting farmer confirmation.
           </p>
-          <div className="flex justify-center gap-3 pt-2">
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
             <Button asChild size="sm">
+              <Link href={`/checkout/${confirmedBooking._id}`}>
+                Proceed to Demo Payment <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
               <Link href="/buyer/bookings">
-                View My Bookings <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                View My Bookings
               </Link>
             </Button>
             <Button

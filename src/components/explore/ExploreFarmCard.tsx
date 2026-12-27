@@ -92,8 +92,8 @@ export function ExploreFarmCard({ farm }: ExploreFarmCardProps) {
 
           {/* Cultivated Crops */}
           <div className="flex flex-wrap gap-1.5 pt-0.5">
-            {farm.cultivatedCrops.slice(0, 3).map((crop) => (
-              <Badge key={crop} variant="cream">
+            {farm.cultivatedCrops.slice(0, 3).map((crop, index) => (
+              <Badge key={`${crop}-${index}`} variant="cream">
                 {crop}
               </Badge>
             ))}

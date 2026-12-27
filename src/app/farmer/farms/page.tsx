@@ -22,23 +22,29 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
 import { ApiClientError } from "@/lib/api/authApi";
-import { farmerApi, FarmRecord } from "@/lib/api/farmerApi";
+import { farmerApi, FarmerProfileRecord, FarmRecord } from "@/lib/api/farmerApi";
+import { FarmerVerificationCard } from "@/components/farmer/FarmerVerificationCard";
 
 function FarmerFarmsContent() {
   const { user } = useAuth();
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<FarmerProfileRecord | null>(null);
   const [farms, setFarms] = useState<FarmRecord[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<FarmRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let active = true;
-    farmerApi
-      .getMyFarms()
-      .then((res) => {
-        if (active) setFarms(res.farms);
+    Promise.all([
+      farmerApi.getMyFarms(),
+      farmerApi.getProfile().catch(() => null),
+    ])
+      .then(([res, profRes]) => {
+        if (!active) return;
+        setFarms(res.farms);
+        setProfile(profRes?.profile || null);
       })
       .catch((err) => {
         if (!active) return;
@@ -90,25 +96,53 @@ function FarmerFarmsContent() {
       headerTitle="My Registered Farms"
       headerSubtitle="View verification status, edit farm details, or register a new farm."
       headerActions={
-        <Button asChild size="sm">
-          <Link href="/farmer/farms/add">
+        profile?.verificationStatus === "Verified" ? (
+          <Button asChild size="sm">
+            <Link href="/farmer/farms/add">
+              <PlusCircle className="h-4 w-4" />
+              <span>Add New Farm</span>
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            disabled
+            title="Profile verification is required before registering a farm"
+          >
             <PlusCircle className="h-4 w-4" />
             <span>Add New Farm</span>
-          </Link>
-        </Button>
+          </Button>
+        )
       }
     >
       {loading ? (
         <DashboardSkeleton />
-      ) : farms.length === 0 ? (
-        <EmptyState
-          icon={Sprout}
-          title="No farms registered yet"
-          description="Register your first farm with soil, irrigation, and crop details for admin verification."
-          actionLabel="Register Your First Farm"
-          actionHref="/farmer/farms/add"
-        />
       ) : (
+        <div className="space-y-6">
+          {profile?.verificationStatus !== "Verified" && (
+            <FarmerVerificationCard profile={profile} />
+          )}
+          {farms.length === 0 ? (
+            <EmptyState
+              icon={Sprout}
+              title="No farms registered yet"
+              description={
+                profile?.verificationStatus === "Verified"
+                  ? "Register your first farm with soil, irrigation, and crop details for admin verification."
+                  : "Complete and verify your farmer profile before registering your first farm."
+              }
+              actionLabel={
+                profile?.verificationStatus === "Verified"
+                  ? "Register Your First Farm"
+                  : "View Profile Status"
+              }
+              actionHref={
+                profile?.verificationStatus === "Verified"
+                  ? "/farmer/farms/add"
+                  : "/farmer/profile"
+              }
+            />
+          ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {farms.map((farm) => (
             <article
@@ -195,8 +229,8 @@ function FarmerFarmsContent() {
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
-                    {farm.cultivatedCrops.map((crop) => (
-                      <Badge key={crop} variant="cream">
+                    {farm.cultivatedCrops.map((crop, index) => (
+                      <Badge key={`${crop}-${index}`} variant="cream">
                         {crop}
                       </Badge>
                     ))}
@@ -234,6 +268,8 @@ function FarmerFarmsContent() {
               </div>
             </article>
           ))}
+        </div>
+          )}
         </div>
       )}
 

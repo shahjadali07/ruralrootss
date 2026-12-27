@@ -43,6 +43,8 @@ const createFarmerProfile = asyncHandler(async (req, res) => {
     village: data.village,
     address: data.address,
     pincode: data.pincode,
+    profileCompleted: true,
+    verificationStatus: "Pending",
   });
 
   const payload = profile.toJSON();
@@ -121,6 +123,16 @@ const updateFarmerProfile = asyncHandler(async (req, res) => {
 
   if (newImageUrl) {
     profile.profileImage = newImageUrl;
+  }
+
+  profile.profileCompleted = true;
+
+  // If previously rejected, resubmitting returns the profile to Pending verification
+  if (profile.verificationStatus === "Rejected") {
+    profile.verificationStatus = "Pending";
+    profile.rejectionReason = "";
+    profile.reviewedBy = null;
+    profile.reviewedAt = null;
   }
 
   await profile.save();
